@@ -6,6 +6,7 @@
 import { useEffect, useRef } from 'react';
 import { usePanel } from '../context';
 import { MAX_NAME_LENGTH } from '../texts';
+import { words } from '../../words';
 import { WarnIcon } from './note';
 import type { ReactElement } from 'react';
 
@@ -31,7 +32,7 @@ export function JoinView(): ReactElement {
       : document;
     const active = 'activeElement' in root ? root.activeElement : document.activeElement;
     if (active !== input && input.value !== panel.name) {
-      input.value = panel.name === 'Гость' ? '' : panel.name;
+      input.value = panel.name === words.guest ? '' : panel.name;
     }
   }, [panel.name]);
 
@@ -51,13 +52,13 @@ export function JoinView(): ReactElement {
 
   return (
     <div className="view">
-      <input ref={nameRef} maxLength={MAX_NAME_LENGTH} placeholder="Твоё имя" />
-      <button onClick={create} disabled={panel.joining}>Создать комнату</button>
+      <input ref={nameRef} maxLength={MAX_NAME_LENGTH} placeholder={words.enter.name} />
+      <button onClick={create} disabled={panel.joining}>{words.enter.create}</button>
       <div className="row">
         <input
           ref={codeRef}
           maxLength={6}
-          placeholder="код"
+          placeholder={words.enter.code}
           aria-invalid={badCode}
           onInput={() => panel.forgive()}
           onKeyDown={(e) => {
@@ -67,7 +68,7 @@ export function JoinView(): ReactElement {
           }}
         />
         <button ref={joinRef} className="secondary" onClick={join} disabled={panel.joining}>
-          Войти
+          {words.enter.join}
         </button>
       </div>
       {/* Выключатель для этого сайта. Если сайт уже выключен, даём кнопку
@@ -79,11 +80,11 @@ export function JoinView(): ReactElement {
         </div>
       ) : panel.muted ? (
         <button className="mute" onClick={() => panel.unmuteSite()}>
-          снова показывать на этом сайте
+          {words.enter.unmute}
         </button>
       ) : (
         <button className="mute" onClick={() => panel.muteSite()}>
-          не показывать на этом сайте
+          {words.enter.mute}
         </button>
       )}
     </div>

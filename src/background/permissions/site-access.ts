@@ -7,6 +7,7 @@ import {
   SITE_SCRIPT_ID
 } from '../config';
 import { isGecko } from '../../shared/platform';
+import { words } from '../../words';
 
 /**
  * Доступ к сайтам: снимок выданных origins, бейдж на иконке, динамическая
@@ -70,11 +71,11 @@ export class SiteAccess {
   #refreshAccessBadge(): void {
     if (this.hasOrigins(KINOPOISK_ORIGINS)) {
       chrome.action.setBadgeText({ text: '' });
-      chrome.action.setTitle({ title: 'Mirix Together — открыть панель' });
+      chrome.action.setTitle({ title: words.icon.open });
     } else {
       chrome.action.setBadgeText({ text: '!' });
       chrome.action.setBadgeBackgroundColor({ color: '#ff4d4d' });
-      chrome.action.setTitle({ title: 'Mirix Together: нажми, чтобы разрешить доступ к Кинопоиску' });
+      chrome.action.setTitle({ title: words.icon.allow });
     }
   }
 

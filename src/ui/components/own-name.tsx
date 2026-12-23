@@ -4,6 +4,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { MAX_NAME_LENGTH } from '../texts';
 import { usePanel } from '../context';
+import { words } from '../../words';
 import type { ReactElement } from 'react';
 
 function PencilIcon(): ReactElement {
@@ -35,7 +36,7 @@ function NameField({ name, onDone }: { name: string; onDone: () => void }): Reac
     <input
       ref={field}
       className="name-field"
-      aria-label="Твоё имя"
+      aria-label={words.enter.name}
       maxLength={MAX_NAME_LENGTH}
       defaultValue={name}
       onBlur={(e) => {
@@ -56,8 +57,8 @@ export function OwnName({ name }: { name: string }): ReactElement {
   const [editing, setEditing] = useState(false);
   if (editing) return <NameField name={name} onDone={() => setEditing(false)} />;
   return (
-    <button className="own-name" title="Сменить имя" onClick={() => setEditing(true)}>
-      <span className="pname">{name} (ты)</span>
+    <button className="own-name" title={words.person.rename} onClick={() => setEditing(true)}>
+      <span className="pname">{name} ({words.person.you})</span>
       <PencilIcon />
     </button>
   );
