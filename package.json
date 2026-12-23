@@ -1,0 +1,33 @@
+{
+  "name": "mirix-together",
+  "version": "3.0.0",
+  "description": "Watch party extension for Chrome and Firefox. Watch anime, movies and series together in sync on Kinopoisk, anime sites and other sites with video.",
+  "keywords": ["watch-party", "watch-together", "anime", "kinopoisk", "video-sync", "browser-extension", "chrome-extension", "firefox-addon"],
+  "homepage": "https://github.com/Mirix-Software/mirix-together#readme",
+  "repository": { "type": "git", "url": "git+https://github.com/Mirix-Software/mirix-together.git" },
+  "bugs": "https://github.com/Mirix-Software/mirix-together/issues",
+  "license": "GPL-3.0-or-later",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.5.0",
+  "scripts": {
+    "build": "bun run build.ts",
+    "build:firefox": "bun run build.ts --firefox",
+    "watch": "bun run build.ts --watch",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.scripts.json --noEmit && tsc -p tsconfig.model.json --noEmit",
+    "check-bundle": "bun run scripts/check-bundle.ts",
+    "model": "bun run model/run.ts"
+  },
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "@types/chrome": "^0.1.31",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "mirix-together-server": "github:Mirix-Software/mirix-together-server#v3.0.0",
+    "typescript": "^5.9.3"
+  }
+}

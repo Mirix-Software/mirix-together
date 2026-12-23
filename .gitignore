@@ -1,0 +1,4 @@
+node_modules/
+firefox/
+*.zip
+.DS_Store
