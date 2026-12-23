@@ -57,7 +57,12 @@ export class Reins {
   private oldStart = Infinity
   private seconds = SAME
   private sought = { second: 0, at: -Infinity }
-  private speed = 1
+  /** Скорость видео, насколько мы знаем. Отличается от правды - значит, её сменил кто-то другой. */
+  private rate = 1
+  /** Что мы ставили последним и ради какой скорости комнаты. */
+  private tuned = { rate: 1, speed: 1 }
+  /** То же перед последней чужой переменой. */
+  private tunedBefore = this.tuned
   private knockedAt = -Infinity
   /** Когда попросили собственную кнопку плеера. null - не просили или она подействовала. */
   private askedAt: number | null = null
@@ -80,6 +85,7 @@ export class Reins {
     this.paused = video?.paused ?? true
     // Человек вошёл в комнату, когда его видео уже давно шло.
     this.moved = video !== null && !video.paused && video.readyState >= 3 && video.currentTime > 1
+    this.rate = video?.playbackRate || 1
     this.askedAt = null
     this.starting = false
     this.stalledAt = null
@@ -192,8 +198,17 @@ export class Reins {
     return Math.abs(this.video!.currentTime - this.sought.second) < 0.02 && this.host.steady() - this.sought.at < 1000
   }
 
-  isOurSpeed(): boolean {
-    return Math.abs(this.video!.playbackRate - this.speed) < 0.001
+  /**
+   * Новая скорость, которую поставили не мы, или null. Ноль ставит сам плеер, пока грузится. Порой плеер возвращает то,
+   * что было до него, и если это наша подстройка, то вернул он скорость комнаты.
+   */
+  foreignSpeed(): number | null {
+    const { playbackRate } = this.video!
+    if (playbackRate === 0 || isSame(playbackRate, this.rate)) return null
+    this.rate = playbackRate
+    const ours = [this.tuned, this.tunedBefore].find(({ rate }) => isSame(playbackRate, rate))
+    this.tunedBefore = this.tuned
+    return ours?.speed ?? playbackRate
   }
 
   noteChange(change: Change): void {
@@ -259,11 +274,14 @@ export class Reins {
     return Math.abs(this.sought.second - this.seconds.toVideo(to)) < 0.02 && this.host.steady() - this.sought.at < 1500
   }
 
-  setSpeed(speed: number): void {
+  /** push - на какую долю быстрее комнаты, чтобы её догнать. */
+  setSpeed(speed: number, push = 0): void {
     const video = this.video!
-    if (video.playbackRate === 0 || Math.abs(video.playbackRate - speed) < 0.002) return
-    this.speed = speed
-    video.playbackRate = speed
+    const rate = speed * (1 + push)
+    if (video.playbackRate === 0 || Math.abs(video.playbackRate - rate) < 0.002) return
+    this.rate = rate
+    this.tuned = { rate, speed }
+    video.playbackRate = rate
   }
 
   private insist(): void {
@@ -288,4 +306,8 @@ export class Reins {
     })
     this.paused = video.paused
   }
+}
+
+function isSame(one: number, other: number): boolean {
+  return Math.abs(one - other) < 0.001
 }

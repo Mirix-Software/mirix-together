@@ -47,7 +47,7 @@ const REPORT_MS = 1000
 const REPORT_STILL_MS = 3000
 
 const NOTHING: PlayerLook = { video: null, canStart: false, ad: false }
-const WATCHED = ['pause', 'playing', 'waiting', 'canplay', 'seeked', 'loadedmetadata', 'ended']
+const WATCHED = ['pause', 'playing', 'waiting', 'canplay', 'seeked', 'loadedmetadata', 'ended', 'ratechange']
 
 export class PlayerAgent {
   private order: Order | null = null
@@ -79,6 +79,8 @@ export class PlayerAgent {
   private unblockAt: number | null = null
   /** Когда заметили перемену, о которой ещё не решили, чья она. null - такой нет. */
   private undecided: number | null = null
+  /** Плеер грузится и держит скорость 0, а человек его трогал. Какую скорость он выбрал, увидим, когда догрузит. */
+  private touchedAtZero = false
 
   private starts = { count: 0, at: -Infinity }
   private started = false
@@ -221,6 +223,7 @@ export class PlayerAgent {
     this.noticeFirstFrames(now)
     if (reins.isToggledByOther()) this.toggled(reins.video!.paused)
     else this.undecided = null
+    if (reins.video) this.noticeSpeed(now)
     if (reins.video && !reins.video.seeking) reins.remember()
   }
 
@@ -249,7 +252,6 @@ export class PlayerAgent {
         this.poke()
       }],
       ['seeking', () => this.sought()],
-      ['ratechange', () => this.speedChanged()],
       ['emptied', () => {
         this.startOver(video)
         this.poke()
@@ -271,6 +273,7 @@ export class PlayerAgent {
     this.works = false
     this.handSeekAt = null
     this.undecided = null
+    this.touchedAtZero = false
     this.disturbedAt = this.bornAt = now
   }
 
@@ -386,19 +389,17 @@ export class PlayerAgent {
     if (second !== null) this.press({ do: 'seek', to: second, sel: this.room()?.sel ?? 0, loading })
   }
 
-  private speedChanged(): void {
+  /** Скорость меняют и на время. AniBoom ускоряет вдвое, пока держат кнопку, а отпустили - возвращает сам. */
+  private noticeSpeed(now: number): void {
     const { reins } = this
-    const now = this.host.steady()
-    const speed = reins.video!.playbackRate
-    // Ноль ставит сам плеер, пока грузится.
-    if (speed > 0 && !reins.isOurSpeed()) {
-      const settled = reins.moved && now - this.bornAt > SPEED_SETTLED_MS
-      const human = settled && this.hands.recent(now, SEEK_HAND_MS) !== null
-      this.log('speed', { speed, human })
-      if (!human) this.fights.push(now)
-      else if (speed >= LIMITS.speedMin && speed <= LIMITS.speedMax) this.press({ do: 'speed', value: speed })
-    }
-    this.poke()
+    const touched = this.touchedAtZero || this.lastHand(SEEK_HAND_MS) !== null
+    this.touchedAtZero = touched && reins.video!.playbackRate === 0
+    const speed = reins.foreignSpeed()
+    if (speed === null) return
+    const human = touched && reins.moved && now - this.bornAt > SPEED_SETTLED_MS
+    this.log('speed', { speed, human })
+    if (!human) this.fights.push(now)
+    else if (speed >= LIMITS.speedMin && speed <= LIMITS.speedMax) this.press({ do: 'speed', value: speed })
   }
 
   /** Нажатие на это видео, на которое плеер ещё не ответил. */
