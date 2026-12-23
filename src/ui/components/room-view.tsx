@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { PresenceList } from './presence-list';
 import { SyncStatus } from './sync-status';
 import { usePanel } from '../context';
+import { words } from '../../words';
 import type { Selection } from '../../sync/shared/protocol';
 import type { ReactElement } from 'react';
 
@@ -16,8 +17,11 @@ const COPY_FEEDBACK_MS = 900;
 // а не только когда переключиться не вышло: это первое, что хочется проверить
 // глазами, когда кажется, что вы смотрите разное.
 export function episodeLine(picked: Selection | undefined): string {
-  return [picked?.episode?.label, picked?.dub?.label].filter(Boolean).join(' · ');
+  return names(picked).join(' · ');
 }
+
+const names = (picked: Selection | undefined): string[] =>
+  [words.room.episode(picked?.episode?.label ?? ''), picked?.dub?.label ?? ''].filter(Boolean);
 
 // Два листа внахлёст, как «Скопировать» в системе.
 function CopyIcon(): ReactElement {
@@ -39,7 +43,7 @@ function PlayIcon(): ReactElement {
 
 // Своя карточка, устроена как строка человека ниже. Серия на месте имени, озвучка на месте состояния.
 function EpisodeCard({ picked }: { picked: Selection | undefined }): ReactElement | null {
-  const [title, dub] = [picked?.episode?.label, picked?.dub?.label].filter(Boolean);
+  const [title, dub] = names(picked);
   if (title === undefined) return null;
   return (
     <div className="list episode" title={episodeLine(picked)}>
@@ -80,9 +84,9 @@ export function RoomView(): ReactElement {
 
   const leave = (): void => {
     panel.confirm({
-      title: 'Выйти из комнаты?',
-      text: 'Вы уверены, что хотите покинуть комнату?',
-      okLabel: 'Покинуть',
+      title: words.ask.leaveTitle,
+      text: words.ask.leave,
+      okLabel: words.ask.leaveOk,
       danger: true,
       action: () => panel.leave()
     });
@@ -94,7 +98,7 @@ export function RoomView(): ReactElement {
         className={copyState === 'idle' ? 'code' : 'code said'}
         role="button"
         tabIndex={0}
-        title="Скопировать код"
+        title={words.room.copy}
         onClick={copyCode}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
@@ -104,17 +108,17 @@ export function RoomView(): ReactElement {
         }}
       >
         {copyState === 'ok'
-          ? 'скопировано!'
+          ? words.room.copied
           : copyState === 'err'
-            ? 'не удалось'
+            ? words.room.notCopied
             : code ?? EMPTY_CODE}
         {copyState === 'idle' ? <CopyIcon /> : null}
       </div>
-      <div className="muted">отправь код другу — он вводит его в этом же расширении</div>
+      <div className="muted">{words.room.share}</div>
       <EpisodeCard picked={watching?.picked} />
       <PresenceList />
       <SyncStatus />
-      <button className="secondary" onClick={leave}>Выйти из комнаты</button>
+      <button className="secondary" onClick={leave}>{words.room.leave}</button>
     </div>
   );
 }

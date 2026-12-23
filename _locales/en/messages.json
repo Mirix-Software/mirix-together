@@ -1,0 +1,14 @@
+{
+  "name": {
+    "message": "Mirix Together: Watch Party for Anime and Movies"
+  },
+  "nameFirefox": {
+    "message": "Mirix Together: Anime and Movie Watch Party"
+  },
+  "description": {
+    "message": "Watch anime, movies and series together with friends long distance. Play, pause and seek in sync. Free, no sign-up."
+  },
+  "openPanel": {
+    "message": "Mirix Together: open the panel"
+  }
+}

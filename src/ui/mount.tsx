@@ -14,6 +14,8 @@ import { loadMuted, saveMuted, siteLabel } from './site-mute';
 import { dropLensIfSlowAtRest } from './glass/frames';
 import { warmUp } from './glass/warm';
 import { FULL } from './styles';
+import { LANG } from '../shared/lang';
+import { words } from '../words';
 import type { ConfirmRequest, OwnPlayer, PanelActions, PanelDeps, Question } from './context';
 import { PANEL_ID } from '../sync/extension/panel';
 import type { Answer, Panel } from '../sync/extension/panel';
@@ -21,7 +23,6 @@ import type { TabInfo } from '../content/tab/tab-info';
 import type { Note, Refused } from './texts';
 import type { Root } from 'react-dom/client';
 
-const GUEST = 'Гость';
 // Секунды участников бегут между снимками движка, но рисуем их, только пока панель открыта.
 const TICK_MS = 250;
 
@@ -38,7 +39,7 @@ export class PanelController implements PanelActions {
   // мигнуть и пропасть.
   muted: boolean | null = null;
   dialog: ConfirmRequest | null = null;
-  name = GUEST;
+  name = words.guest;
   readonly store = new PanelStore();
 
   readonly #parts: PanelParts;
@@ -56,6 +57,7 @@ export class PanelController implements PanelActions {
     document.getElementById(PANEL_ID)?.remove();
     const host = document.createElement('div');
     host.id = PANEL_ID;
+    host.lang = LANG;
     this.#host = host;
     const shadow = host.attachShadow({ mode: 'closed' });
     // Горячие клавиши плеера страницы (пробел, F, цифры, стрелки) не должны ловить ввод в поля панели.
@@ -121,12 +123,11 @@ export class PanelController implements PanelActions {
   }
 
   get statusText(): string {
-    if (this.#entering === 'create') return 'создаю комнату…';
-    if (this.#entering === 'join') return 'вхожу…';
+    const { status } = words;
+    if (this.#entering === 'create') return status.creating;
+    if (this.#entering === 'join') return status.joining;
     const { link } = this.#parts.sync.view;
-    if (link === 'online') return 'в комнате';
-    if (link === 'lost') return 'переподключение…';
-    return link === 'connecting' ? 'возвращаюсь в комнату…' : 'не в комнате';
+    return link === 'online' || link === 'lost' || link === 'connecting' ? status[link] : status.out;
   }
 
   get refused(): Refused | null {
@@ -238,8 +239,8 @@ export class PanelController implements PanelActions {
   // выглядит как поломка.
   muteSite(): void {
     this.confirm({
-      text: `Больше не показывать Mirix Together на ${siteLabel()}? Вернуть можно иконкой расширения в панели браузера.`,
-      okLabel: 'Не показывать',
+      text: words.ask.mute(siteLabel()),
+      okLabel: words.ask.muteOk,
       action: () => {
         this.muted = true;
         this.summoned = false;

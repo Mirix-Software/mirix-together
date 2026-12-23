@@ -11,6 +11,8 @@
 // установке, и просить нечего.
 
 import { ALL_SITES_ORIGIN, KINOPOISK_ORIGINS, SITE_SCRIPT_ID } from '../background/config';
+import { LANG } from '../shared/lang';
+import { words } from '../words';
 
 const state = document.getElementById('state') as HTMLDivElement;
 const grantKp = document.getElementById('grant-kp') as HTMLButtonElement;
@@ -18,6 +20,16 @@ const grantAll = document.getElementById('grant-all') as HTMLButtonElement;
 const logo = document.getElementById('logo') as HTMLImageElement;
 
 logo.src = chrome.runtime.getURL('icons/icon128.png');
+
+const { access } = words;
+document.documentElement.lang = LANG;
+document.title = access.page;
+document.getElementById('title')!.textContent = access.title;
+document.getElementById('why')!.textContent = access.why;
+document.getElementById('why-all')!.textContent = access.whyAll;
+grantKp.textContent = access.kinopoisk;
+grantAll.textContent = access.all;
+state.textContent = access.checking;
 
 async function granted(): Promise<Set<string>> {
   try {
@@ -70,17 +82,17 @@ async function refresh(): Promise<void> {
   const origins = await granted();
   hadKinopoisk = origins.has(ALL_SITES_ORIGIN) || KINOPOISK_ORIGINS.every((o) => origins.has(o));
   if (origins.has(ALL_SITES_ORIGIN)) {
-    show('Доступ выдан на все сайты — можно смотреть вместе где угодно.', 'ok');
+    show(access.allGiven, 'ok');
     grantKp.disabled = true;
     grantAll.disabled = true;
     return;
   }
   if (hadKinopoisk) {
-    show('Доступ к Кинопоиску выдан. Для аниме-сайтов нужен доступ ко всем сайтам.', 'ok');
+    show(access.kinopoiskGiven, 'ok');
     grantKp.disabled = true;
     return;
   }
-  show('Доступа пока нет — расширение на страницах молчит.', 'warn');
+  show(access.none, 'warn');
 }
 
 // Обработчик намеренно НЕ асинхронный до самого request: любой await до вызова
@@ -91,17 +103,17 @@ function ask(button: HTMLButtonElement, origins: string[]): void {
     try {
       request = chrome.permissions.request({ origins });
     } catch (e) {
-      show(`Запрос не прошёл: ${String(e)}`, 'warn');
+      show(access.failed(String(e)), 'warn');
       return;
     }
     void request.then(async (ok) => {
       if (!ok) {
-        show('Доступ не выдан — без него расширение работать не будет.', 'warn');
+        show(access.refused, 'warn');
         return;
       }
       await reloadWatchTabs();
       await refresh();
-    }).catch((e: unknown) => show(`Запрос не прошёл: ${String(e)}`, 'warn'));
+    }).catch((e: unknown) => show(access.failed(String(e)), 'warn'));
   });
 }
 

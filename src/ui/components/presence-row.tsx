@@ -4,23 +4,12 @@
 import { useRef } from 'react';
 import { fmtTime } from '../../content/labels';
 import { usePanel } from '../context';
+import { words } from '../../words';
 import { OwnName } from './own-name';
 import type { PanelPerson } from '../../sync/extension/panel';
 import type { ReactElement } from 'react';
 
-type PresenceKind = 'offline' | 'away' | 'other' | 'off' | 'pick' | 'ad' | 'buff' | 'play' | 'pause';
-
-const STATE: Record<PresenceKind, string> = {
-  offline: 'нет связи',
-  away: 'не у плеера',
-  other: 'на другой странице',
-  off: 'видео не запущено',
-  pick: 'выбирает видео',
-  ad: 'реклама',
-  buff: 'грузит видео',
-  play: 'смотрит',
-  pause: 'на паузе'
-};
+type PresenceKind = keyof typeof words.person.state;
 
 const KIND: Record<NonNullable<PanelPerson['mode']>, PresenceKind> = {
   moving: 'play',
@@ -41,13 +30,13 @@ const PING_BAD = 500;
 function Ping({ ms }: { ms: number }): ReactElement {
   const bars = ms >= PING_BAD ? 1 : ms >= PING_SLOW ? 2 : 3;
   return (
-    <span className={`ping bars${bars}`} title="Пинг до сервера">
+    <span className={`ping bars${bars}`} title={words.person.ping}>
       <svg width="10" height="8" viewBox="0 0 10 8" fill="currentColor" aria-hidden="true">
         {[3, 5.5, 8].map((height, i) => (
           <rect key={height} x={i * 3.75} y={8 - height} width="2.5" height={height} rx=".8" opacity={i < bars ? 1 : 0.32} />
         ))}
       </svg>
-      {Math.round(ms)} мс
+      {Math.round(ms)} {words.person.ms}
     </span>
   );
 }
@@ -75,8 +64,8 @@ export function PresenceRow({ person }: Props): ReactElement {
   // нет — договариваются голосом.
   const kick = (): void => {
     panel.confirm({
-      text: `Вы уверены, что хотите исключить участника ${person.name}?`,
-      okLabel: 'Исключить',
+      text: words.ask.kick(person.name),
+      okLabel: words.ask.kickOk,
       danger: true,
       action: () => panel.kick(person.id)
     });
@@ -87,14 +76,14 @@ export function PresenceRow({ person }: Props): ReactElement {
       <span className="ava">{initial}</span>
       <span className="who">
         {person.me ? <OwnName name={person.name} /> : <span className="pname" title={person.name}>{person.name}</span>}
-        <span className={`pstate ${kind}`}>{STATE[kind]}</span>
+        <span className={`pstate ${kind}`}>{words.person.state[kind]}</span>
       </span>
       <span className="nums">
         {atPlayer ? <span className="pmeta">{fmtTime(pos)}</span> : null}
         {person.ping === null || stale ? null : <Ping ms={person.ping} />}
       </span>
       {person.me ? null : (
-        <button className="kick" title={`Исключить ${person.name}`} onClick={kick}>
+        <button className="kick" title={words.person.kick(person.name)} onClick={kick}>
           {/* Не «✕» из шрифта: у него свой вес и своя высота, рядом с
               контурными иконками он смотрится инородно. */}
           <svg width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor"

@@ -23,19 +23,19 @@ CJS wrappers in `dist/content.js`.
 
 ```
 bun install --frozen-lockfile
-bun run build.ts --release 3.0.0 --firefox
+bun run build.ts --release 3.0.1 --firefox
 ```
 
 This writes two directories:
 
     dist/       content.js, background.js, kp-bridge.js,
                 onboarding.js, onboarding.html
-    firefox/    manifest.json + a copy of dist/ and icons/
+    firefox/    manifest.json + a copy of dist/, icons/ and _locales/
 
 The submitted package is exactly the contents of `firefox/`, zipped:
 
 ```
-cd firefox && zip -r ../mirix-together-3.0.0-firefox.zip manifest.json dist icons
+cd firefox && zip -r ../mirix-together-3.0.1-firefox.zip manifest.json dist icons _locales
 ```
 
 ## Verifying the build matches the sources
@@ -58,6 +58,8 @@ compare with.
     src/ui           room panel, React in a closed shadow root
     src/kp-bridge    small main-world script for hd.kinopoisk.ru only
     src/onboarding   page that asks for host permissions in Firefox
+    src/words        texts of the panel in Russian and English
+    _locales         name and description for the stores
 
 The room server is a separate program and is not part of the add-on, its code is at
 https://github.com/Mirix-Software/mirix-together-server

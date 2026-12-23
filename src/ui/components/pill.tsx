@@ -33,6 +33,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { dropLensIfSlow } from '../glass/frames';
 import { clampPos, savePos, snapPos } from '../pill-place';
 import { usePanel } from '../context';
+import { words } from '../../words';
 import type { PillPos } from '../pill-place';
 import type { ReactElement, RefObject } from 'react';
 
@@ -190,7 +191,7 @@ export function Pill({ ref, pos, onPos, onDragMove }: Props): ReactElement {
       aria-label="Mirix Together"
       aria-expanded={!panel.collapsed}
       className={classes.join(' ')}
-      title="Mirix Together — открыть панель, перетащить за иконку"
+      title={words.pill}
       style={{ right: `${pos.right}px`, bottom: `${pos.bottom}px` }}
       onPointerDown={onPointerDown}
       onKeyDown={(e) => {

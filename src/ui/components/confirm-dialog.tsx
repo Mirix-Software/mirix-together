@@ -4,6 +4,7 @@
 
 import { useEffect, useRef } from 'react';
 import { usePanel } from '../context';
+import { words } from '../../words';
 import type { ReactElement } from 'react';
 
 export function ConfirmDialog(): ReactElement {
@@ -43,11 +44,11 @@ export function ConfirmDialog(): ReactElement {
       aria-modal="true"
       aria-hidden={request === null}
     >
-      <h3>{shown?.title ?? 'Предупреждение'}</h3>
+      <h3>{shown?.title ?? words.ask.title}</h3>
       <p>{shown?.text}</p>
       <div className="row">
         <button className="secondary" onClick={() => panel.closeDialog()}>
-          Отмена
+          {words.ask.cancel}
         </button>
         <button ref={confirmRef} className={shown?.danger ? 'danger' : ''} onClick={() => panel.acceptDialog()}>
           {shown?.okLabel}

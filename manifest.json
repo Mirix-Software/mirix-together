@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "Mirix Together: смотреть вместе аниме и кино",
-  "version": "3.0.0",
-  "description": "Совместный просмотр: смотрите аниме, фильмы и сериалы вместе с другом синхронно — пауза и перемотка у всех одновременно.",
+  "name": "__MSG_name__",
+  "version": "3.0.1",
+  "description": "__MSG_description__",
+  "default_locale": "ru",
   "permissions": [
     "storage",
     "activeTab",
@@ -23,7 +24,7 @@
     "128": "icons/icon128.png"
   },
   "action": {
-    "default_title": "Mirix Together — открыть панель",
+    "default_title": "__MSG_openPanel__",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png",

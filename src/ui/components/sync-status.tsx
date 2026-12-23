@@ -7,6 +7,7 @@
 
 import { SyncIcon } from './sync-icon';
 import { usePanel } from '../context';
+import { words } from '../../words';
 import type { SyncKind } from './sync-icon';
 import type { PanelDeps } from '../context';
 import type { PanelView } from '../../sync/extension/panel';
@@ -20,74 +21,71 @@ interface SyncState {
 // Расхождение меньше этого движок правит скоростью, больше - перемоткой.
 const BY_SPEED_SEC = 2;
 
+const { sync } = words;
+
 const WHY = {
-  ad: (name: string): SyncState => ({ kind: 'ad', text: `ждём, пока ${name} досмотрит рекламу` }),
-  loading: (name: string): SyncState => ({ kind: 'buffer', text: `ждём, пока ${name} догрузит видео` }),
-  blocked: (name: string): SyncState => ({ kind: 'pause', text: `ждём, пока ${name} нажмёт на плеер` })
+  ad: (name: string): SyncState => ({ kind: 'ad', text: sync.waitAd(name) }),
+  loading: (name: string): SyncState => ({ kind: 'buffer', text: sync.waitLoading(name) }),
+  blocked: (name: string): SyncState => ({ kind: 'pause', text: sync.waitPress(name) })
 };
 
 // Пока крутится ролик, синхронизировать нечего — честно так и говорим, а не
 // показываем «отстал на 40 секунд».
 function adState({ player }: PanelDeps): SyncState {
   const left = player.adRemaining();
-  if (left !== null) return { kind: 'ad', text: `реклама, ещё ${left}с — синхра продолжится после неё` };
-  return {
-    kind: 'ad',
-    text: player.hasVideo()
-      ? 'реклама — синхра продолжится после неё'
-      : 'реклама в плеере — синхра продолжится после неё'
-  };
+  if (left !== null) return { kind: 'ad', text: sync.adLeft(left) };
+  return { kind: 'ad', text: player.hasVideo() ? sync.ad : sync.adInPlayer };
 }
 
 function catchingState(drift: number | null): SyncState {
-  if (drift === null) return { kind: 'buffer', text: 'синхронизируюсь…' };
+  if (drift === null) return { kind: 'buffer', text: sync.syncing };
   const abs = Math.abs(drift);
   return abs < BY_SPEED_SEC
-    ? { kind: 'tune', text: `подтягиваю скоростью (${abs.toFixed(1)}с)` }
-    : { kind: 'catch', text: 'догоняю перемоткой…' };
+    ? { kind: 'tune', text: sync.bySpeed(abs.toFixed(1)) }
+    : { kind: 'catch', text: sync.bySeek };
 }
 
 // Плеера ещё нет или он не запущен.
 function noVideoState({ tab }: PanelDeps): SyncState {
   const blocked = tab.blockedHost();
-  if (!tab.hasPlayerFrame()) return { kind: 'idle', text: 'открой страницу с видео' };
+  if (!tab.hasPlayerFrame()) return { kind: 'idle', text: sync.noPage };
   return blocked !== null
-    ? { kind: 'idle', text: `нет доступа к плееру (${blocked})` }
-    : { kind: 'idle', text: 'жду видео в плеере…' };
+    ? { kind: 'idle', text: sync.noAccess(blocked) }
+    : { kind: 'idle', text: sync.noVideo };
 }
 
 function syncState(deps: PanelDeps, view: PanelView): SyncState {
   const { link, state, drift, people, waitingFor } = view;
-  const drifted = drift === null ? null : Math.abs(drift).toFixed(2);
+  const withDrift = (text: string): string => (drift === null ? text : sync.drift(text, Math.abs(drift).toFixed(2)));
   const me = people.find((p) => p.me)?.mode ?? null;
   // Без связи о комнате ничего не знаем, и последнее «синхронно» уже неправда.
-  if (link !== 'online') return { kind: 'buffer', text: 'нет связи, возвращаюсь в комнату…' };
+  if (link !== 'online') return { kind: 'buffer', text: sync.offline };
   // Дальше дело за человеком, просьба к нему стоит карточкой выше.
-  if (me === 'stuck') return { kind: 'pause', text: 'жду твой выбор в плеере' };
-  if (me === 'blocked') return { kind: 'pause', text: 'жду нажатия на плеер' };
+  if (me === 'stuck') return { kind: 'pause', text: sync.yourChoice };
+  if (me === 'blocked') return { kind: 'pause', text: sync.yourPress };
   switch (state) {
     case 'ad':
       return adState(deps);
     case 'waiting': {
       const who = waitingFor.find((w) => !people.some((p) => p.me && p.id === w.id));
-      return who === undefined ? { kind: 'buffer', text: 'грузится видео…' } : WHY[who.why](who.name);
+      return who === undefined ? { kind: 'buffer', text: sync.loading } : WHY[who.why](who.name);
     }
     case 'loading':
-      return { kind: 'buffer', text: 'грузится видео…' };
+      return { kind: 'buffer', text: sync.loading };
     case 'together':
-      if (!people.some((p) => !p.me && p.online)) return { kind: 'idle', text: 'сейчас в комнате только ты' };
-      return { kind: 'ok', text: drifted === null ? 'синхронно' : `синхронно (±${drifted}с)` };
+      if (!people.some((p) => !p.me && p.online)) return { kind: 'idle', text: sync.alone };
+      return { kind: 'ok', text: withDrift(sync.together) };
     case 'catching':
       return catchingState(drift);
     case 'paused':
       if (me === 'idle' || me === null) return noVideoState(deps);
       // На паузе тоже показываем расхождение: без числа «пауза» выглядит так,
       // будто всё сошлось, даже когда участники стоят на разных секундах.
-      return { kind: 'pause', text: drifted === null ? 'пауза' : `пауза (±${drifted}с)` };
+      return { kind: 'pause', text: withDrift(sync.paused) };
     case 'ended':
-      return { kind: 'pause', text: 'серия закончилась' };
+      return { kind: 'pause', text: sync.ended };
     case 'away':
-      return deps.tab.hasVideo() ? { kind: 'idle', text: 'ты смотришь другое видео' } : noVideoState(deps);
+      return deps.tab.hasVideo() ? { kind: 'idle', text: sync.otherVideo } : noVideoState(deps);
     case 'none':
       return noVideoState(deps);
   }

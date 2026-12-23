@@ -30,10 +30,8 @@ It works on Kinopoisk, AnimeGO, YummyAnime and other sites with an ordinary HTML
 
 1. Install the extension from the [Chrome Web Store](https://chromewebstore.google.com/detail/njhpmakeekhpmkfidipcoapgofhbjpod) or from [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/mirix-together/). Everyone in the room needs it.
 2. Open a movie or an episode. On Kinopoisk press the round Mirix button on the page. On any other site press the extension icon next to the address bar and allow access first.
-3. Press «Создать комнату», which means "create a room", and send the code to your friends.
-4. A friend opens the same panel in their browser, enters the code and presses «Войти», which means "join". The extension offers to open your video, and you watch in sync.
-
-The panel is in Russian for now. The two buttons above are all you need to start.
+3. Press "Create a room" and send the code to your friends.
+4. A friend opens the same panel in their browser, enters the code and presses "Join". The extension offers to open your video, and you watch in sync.
 
 <table>
   <tr>
@@ -56,6 +54,7 @@ The panel is in Russian for now. The two buttons above are all you need to start
 - **A room is hard to lose.** A page reload or a lost connection brings you back to the same place.
 - **Chrome and Firefox in one room.** Friends do not need the same browser.
 - **No accounts.** Up to ten people in a room, a name and a code are enough.
+- **English and Russian.** The panel follows the languages of your browser.
 
 ## Where it works
 
@@ -175,6 +174,8 @@ The model runs the real engine of the extension against the real code of the ser
 | `src/kp-bridge` | small script for the Kinopoisk player |
 | `src/background` | service worker, server address, access to sites |
 | `src/ui` | panel, React in a closed shadow root |
+| `src/words` | texts of the panel in English and Russian |
+| `_locales` | name and short description for the stores |
 | `src/onboarding` | page that asks Firefox for access |
 | `model` | simulated sessions |
 | `dist` | built files, exactly what the stores have |

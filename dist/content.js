@@ -12670,7 +12670,7 @@ Error generating stack: ` + x.message + `
   var import_react12 = __toESM(require_react(), 1);
 
   // src/shared/build.ts
-  var BUILD_VERSION = "3.0.0";
+  var BUILD_VERSION = "3.0.1";
 
   // src/ui/components/confirm-dialog.tsx
   var import_react2 = __toESM(require_react(), 1);
@@ -12684,6 +12684,276 @@ Error generating stack: ` + x.message + `
       throw new Error("[Mirix] панель отрисована вне PanelContext");
     return deps;
   }
+
+  // src/shared/lang.ts
+  var known2 = [chrome.i18n.getUILanguage(), ...navigator.languages];
+  var LANG = known2.some((name) => /^ru\b/iu.test(name)) ? "ru" : "en";
+
+  // src/words/en.ts
+  var en = {
+    guest: "Guest",
+    pill: "Mirix Together: click to open, drag to move",
+    icon: {
+      open: "Mirix Together: open the panel",
+      allow: "Mirix Together: click to allow access to Kinopoisk"
+    },
+    status: {
+      creating: "creating a room…",
+      joining: "joining…",
+      online: "in a room",
+      lost: "reconnecting…",
+      connecting: "returning to the room…",
+      out: "not in a room"
+    },
+    enter: {
+      name: "Your name",
+      create: "Create a room",
+      code: "code",
+      join: "Join",
+      mute: "don’t show on this site",
+      unmute: "show on this site again"
+    },
+    refused: {
+      noRoom: "Room not found or expired",
+      full: "The room is full",
+      badCode: "A code has 6 characters, like QWE234",
+      badName: "Enter your name",
+      busy: ["Too many attempts", "wait a little"],
+      version: ["The extension is out of date", "update it"],
+      offline: ["The server is not responding", "try again"],
+      notNow: ["Something went wrong", "try again"],
+      kicked: "You were removed from the room",
+      autoplay: ["The browser blocked autoplay", "click the player, then it will go on by itself"]
+    },
+    room: {
+      copy: "Copy the code",
+      copied: "copied!",
+      notCopied: "failed",
+      share: "send the code to a friend who has this extension",
+      leave: "Leave the room",
+      episode: (label) => label.replace(/^(.+) серия$/u, "Episode $1")
+    },
+    person: {
+      you: "you",
+      rename: "Change name",
+      ping: "Ping to the server",
+      ms: "ms",
+      kick: (name) => `Remove ${name}`,
+      state: {
+        offline: "offline",
+        away: "not at the player",
+        other: "on another page",
+        off: "video not started",
+        pick: "choosing a video",
+        ad: "ad break",
+        buff: "loading the video",
+        play: "watching",
+        pause: "paused"
+      }
+    },
+    ask: {
+      title: "Please confirm",
+      cancel: "Cancel",
+      leaveTitle: "Leave the room?",
+      leave: "Are you sure you want to leave the room?",
+      leaveOk: "Leave",
+      kick: (name) => `Remove ${name} from the room?`,
+      kickOk: "Remove",
+      mute: (site) => `Stop showing Mirix Together on ${site}? You can bring it back with the extension icon in the browser toolbar.`,
+      muteOk: "Don’t show"
+    },
+    apart: {
+      goTo: (site) => `Go to ${site}`,
+      goHere: "Go to this video",
+      left: "You opened another video",
+      shareThis: "Watch this one together",
+      back: "Back to the room",
+      otherFilm: "The room is watching another video",
+      friendWatches: (title) => `Your friend is watching: ${title}`,
+      stay: "Stay here",
+      shareMine: "Watch my video together",
+      otherEpisode: "The room is watching another episode",
+      roomWatches: (label) => `The room is watching: ${label}`,
+      pickYourself: "could not switch by itself, choose this episode and dub in the player",
+      noPlayer: ["No player has started", "try another player on the page"],
+      noAccess: (site) => `No access to the player on ${site}`,
+      allow: "click the Mirix Together icon in the browser toolbar and allow access, the page will reload",
+      intro: ["An ad or an intro is playing", "sync starts together with the episode"]
+    },
+    sync: {
+      waitAd: (name) => `waiting for ${name} to finish an ad`,
+      waitLoading: (name) => `waiting for ${name} to load the video`,
+      waitPress: (name) => `waiting for ${name} to click the player`,
+      adLeft: (seconds) => `ad, ${seconds}s left, then sync goes on`,
+      ad: "ad, then sync goes on",
+      adInPlayer: "ad in the player, then sync goes on",
+      syncing: "syncing…",
+      bySpeed: (seconds) => `catching up by speed (${seconds}s)`,
+      bySeek: "catching up by seeking…",
+      noPage: "open a page with a video",
+      noAccess: (site) => `no access to the player (${site})`,
+      noVideo: "waiting for a video in the player…",
+      offline: "offline, returning to the room…",
+      yourChoice: "waiting for your choice in the player",
+      yourPress: "waiting for you to click the player",
+      loading: "loading the video…",
+      alone: "only you are in the room now",
+      together: "in sync",
+      paused: "paused",
+      drift: (state, seconds) => `${state} (±${seconds}s)`,
+      ended: "the episode is over",
+      otherVideo: "you are watching another video"
+    },
+    access: {
+      page: "Mirix Together: access to sites",
+      title: "One step left, allow access",
+      why: "Firefox does not give extensions access to sites at installation, you confirm it yourself. Until then the watch party button will not appear on pages.",
+      kinopoisk: "Allow on Kinopoisk",
+      all: "Allow on all sites (anime, series)",
+      whyAll: "“All sites” is needed where the player lives in a nested frame (animego, yummyanime and the like): its address is not known in advance.",
+      checking: "Checking access…",
+      allGiven: "Access to all sites is given, you can watch together anywhere.",
+      kinopoiskGiven: "Access to Kinopoisk is given. Anime sites need access to all sites.",
+      none: "No access yet, the extension stays silent on pages.",
+      refused: "Access was not given, the extension will not work without it.",
+      failed: (error) => `The request failed: ${error}`
+    }
+  };
+
+  // src/words/ru.ts
+  var ru = {
+    guest: "Гость",
+    pill: "Mirix Together — открыть панель, перетащить за иконку",
+    icon: {
+      open: "Mirix Together — открыть панель",
+      allow: "Mirix Together: нажми, чтобы разрешить доступ к Кинопоиску"
+    },
+    status: {
+      creating: "создаю комнату…",
+      joining: "вхожу…",
+      online: "в комнате",
+      lost: "переподключение…",
+      connecting: "возвращаюсь в комнату…",
+      out: "не в комнате"
+    },
+    enter: {
+      name: "Твоё имя",
+      create: "Создать комнату",
+      code: "код",
+      join: "Войти",
+      mute: "не показывать на этом сайте",
+      unmute: "снова показывать на этом сайте"
+    },
+    refused: {
+      noRoom: "Комната не найдена или истекла",
+      full: "Комната переполнена",
+      badCode: "Код из 6 букв и цифр, например QWE234",
+      badName: "Впиши имя",
+      busy: ["Слишком часто", "подожди немного"],
+      version: ["Расширение устарело", "обнови его"],
+      offline: ["Сервер не отвечает", "попробуй ещё раз"],
+      notNow: ["Что-то пошло не так", "попробуй ещё раз"],
+      kicked: "Тебя исключили из комнаты",
+      autoplay: ["Браузер заблокировал автозапуск", "нажми на плеер, дальше пойдёт само"]
+    },
+    room: {
+      copy: "Скопировать код",
+      copied: "скопировано!",
+      notCopied: "не удалось",
+      share: "отправь код другу — он вводит его в этом же расширении",
+      leave: "Выйти из комнаты",
+      episode: (label) => label
+    },
+    person: {
+      you: "ты",
+      rename: "Сменить имя",
+      ping: "Пинг до сервера",
+      ms: "мс",
+      kick: (name) => `Исключить ${name}`,
+      state: {
+        offline: "нет связи",
+        away: "не у плеера",
+        other: "на другой странице",
+        off: "видео не запущено",
+        pick: "выбирает видео",
+        ad: "реклама",
+        buff: "грузит видео",
+        play: "смотрит",
+        pause: "на паузе"
+      }
+    },
+    ask: {
+      title: "Предупреждение",
+      cancel: "Отмена",
+      leaveTitle: "Выйти из комнаты?",
+      leave: "Вы уверены, что хотите покинуть комнату?",
+      leaveOk: "Покинуть",
+      kick: (name) => `Вы уверены, что хотите исключить участника ${name}?`,
+      kickOk: "Исключить",
+      mute: (site) => `Больше не показывать Mirix Together на ${site}? Вернуть можно иконкой расширения в панели браузера.`,
+      muteOk: "Не показывать"
+    },
+    apart: {
+      goTo: (site) => `Перейти на ${site}`,
+      goHere: "Перейти к этому видео",
+      left: "Ты открыл другое видео",
+      shareThis: "Смотреть это вместе",
+      back: "Вернуться к комнате",
+      otherFilm: "В комнате смотрят другое видео",
+      friendWatches: (title) => `Друг смотрит: ${title}`,
+      stay: "Остаться здесь",
+      shareMine: "Смотреть моё видео вместе",
+      otherEpisode: "В комнате смотрят другую серию",
+      roomWatches: (label) => `В комнате смотрят: ${label}`,
+      pickYourself: "не смог переключить сам — выбери эту серию и озвучку в плеере вручную",
+      noPlayer: ["Ни один плеер не запустился", "попробуй выбрать другой плеер на странице вручную"],
+      noAccess: (site) => `Плеер на ${site} — нет доступа`,
+      allow: "нажми иконку Mirix Together в панели Chrome (справа от адресной строки) и разреши доступ — страница перезагрузится",
+      intro: ["Идёт реклама или заставка", "синхронизация включится, как только пойдёт серия"]
+    },
+    sync: {
+      waitAd: (name) => `ждём, пока ${name} досмотрит рекламу`,
+      waitLoading: (name) => `ждём, пока ${name} догрузит видео`,
+      waitPress: (name) => `ждём, пока ${name} нажмёт на плеер`,
+      adLeft: (seconds) => `реклама, ещё ${seconds}с — синхра продолжится после неё`,
+      ad: "реклама — синхра продолжится после неё",
+      adInPlayer: "реклама в плеере — синхра продолжится после неё",
+      syncing: "синхронизируюсь…",
+      bySpeed: (seconds) => `подтягиваю скоростью (${seconds}с)`,
+      bySeek: "догоняю перемоткой…",
+      noPage: "открой страницу с видео",
+      noAccess: (site) => `нет доступа к плееру (${site})`,
+      noVideo: "жду видео в плеере…",
+      offline: "нет связи, возвращаюсь в комнату…",
+      yourChoice: "жду твой выбор в плеере",
+      yourPress: "жду нажатия на плеер",
+      loading: "грузится видео…",
+      alone: "сейчас в комнате только ты",
+      together: "синхронно",
+      paused: "пауза",
+      drift: (state, seconds) => `${state} (±${seconds}с)`,
+      ended: "серия закончилась",
+      otherVideo: "ты смотришь другое видео"
+    },
+    access: {
+      page: "Mirix Together — доступ к сайтам",
+      title: "Осталось разрешить доступ",
+      why: "Firefox не выдаёт расширениям доступ к сайтам при установке — его подтверждает человек. Пока доступа нет, кнопка совместного просмотра на странице не появится.",
+      kinopoisk: "Разрешить на Кинопоиске",
+      all: "Разрешить на всех сайтах (аниме, сериалы)",
+      whyAll: "«Все сайты» нужны для площадок, где плеер лежит во вложенном фрейме (animego, yummyanime и подобные): их адреса заранее не известны.",
+      checking: "Проверяю текущий доступ…",
+      allGiven: "Доступ выдан на все сайты — можно смотреть вместе где угодно.",
+      kinopoiskGiven: "Доступ к Кинопоиску выдан. Для аниме-сайтов нужен доступ ко всем сайтам.",
+      none: "Доступа пока нет — расширение на страницах молчит.",
+      refused: "Доступ не выдан — без него расширение работать не будет.",
+      failed: (error) => `Запрос не прошёл: ${error}`
+    }
+  };
+
+  // src/words/index.ts
+  var ALL = { ru, en };
+  var words = ALL[LANG];
 
   // src/ui/components/confirm-dialog.tsx
   var jsx_runtime = __toESM(require_jsx_runtime(), 1);
@@ -12723,7 +12993,7 @@ Error generating stack: ` + x.message + `
       "aria-hidden": request === null,
       children: [
         /* @__PURE__ */ jsx_runtime.jsx("h3", {
-          children: shown?.title ?? "Предупреждение"
+          children: shown?.title ?? words.ask.title
         }),
         /* @__PURE__ */ jsx_runtime.jsx("p", {
           children: shown?.text
@@ -12734,7 +13004,7 @@ Error generating stack: ` + x.message + `
             /* @__PURE__ */ jsx_runtime.jsx("button", {
               className: "secondary",
               onClick: () => panel.closeDialog(),
-              children: "Отмена"
+              children: words.ask.cancel
             }),
             /* @__PURE__ */ jsx_runtime.jsx("button", {
               ref: confirmRef,
@@ -12753,22 +13023,24 @@ Error generating stack: ` + x.message + `
 
   // src/ui/texts.ts
   var MAX_NAME_LENGTH = 24;
+  var { refused } = words;
+  var note = ([title, text]) => ({ title, text });
   var REFUSED = {
-    "no-room": { title: "Комната не найдена или истекла", field: "code" },
-    full: { title: "Комната переполнена", field: "code" },
-    "bad-code": { title: "Код из 6 букв и цифр, например QWE234", field: "code" },
-    "bad-name": { title: "Впиши имя" },
-    busy: { title: "Слишком часто", text: "подожди немного" },
-    version: { title: "Расширение устарело", text: "обнови его" },
-    offline: { title: "Сервер не отвечает", text: "попробуй ещё раз" },
-    "not-now": { title: "Что-то пошло не так", text: "попробуй ещё раз" }
+    "no-room": { title: refused.noRoom, field: "code" },
+    full: { title: refused.full, field: "code" },
+    "bad-code": { title: refused.badCode, field: "code" },
+    "bad-name": { title: refused.badName },
+    busy: note(refused.busy),
+    version: note(refused.version),
+    offline: note(refused.offline),
+    "not-now": note(refused.notNow)
   };
   var GONE = {
-    kicked: { title: "Тебя исключили из комнаты" },
+    kicked: { title: refused.kicked },
     "no-room": REFUSED["no-room"],
     version: REFUSED.version
   };
-  var AUTOPLAY_HINT = { title: "Браузер заблокировал автозапуск", text: "нажми на плеер, дальше пойдёт само" };
+  var AUTOPLAY_HINT = note(refused.autoplay);
 
   // src/ui/components/note.tsx
   var jsx_runtime2 = __toESM(require_jsx_runtime(), 1);
@@ -12834,7 +13106,7 @@ Error generating stack: ` + x.message + `
       const root = typeof input.getRootNode === "function" ? input.getRootNode() : document;
       const active = "activeElement" in root ? root.activeElement : document.activeElement;
       if (active !== input && input.value !== panel.name) {
-        input.value = panel.name === "Гость" ? "" : panel.name;
+        input.value = panel.name === words.guest ? "" : panel.name;
       }
     }, [panel.name]);
     const badCode = refused?.field === "code";
@@ -12855,12 +13127,12 @@ Error generating stack: ` + x.message + `
         /* @__PURE__ */ jsx_runtime3.jsx("input", {
           ref: nameRef,
           maxLength: MAX_NAME_LENGTH,
-          placeholder: "Твоё имя"
+          placeholder: words.enter.name
         }),
         /* @__PURE__ */ jsx_runtime3.jsx("button", {
           onClick: create,
           disabled: panel.joining,
-          children: "Создать комнату"
+          children: words.enter.create
         }),
         /* @__PURE__ */ jsx_runtime3.jsxs("div", {
           className: "row",
@@ -12868,7 +13140,7 @@ Error generating stack: ` + x.message + `
             /* @__PURE__ */ jsx_runtime3.jsx("input", {
               ref: codeRef,
               maxLength: 6,
-              placeholder: "код",
+              placeholder: words.enter.code,
               "aria-invalid": badCode,
               onInput: () => panel.forgive(),
               onKeyDown: (e) => {
@@ -12881,7 +13153,7 @@ Error generating stack: ` + x.message + `
               className: "secondary",
               onClick: join,
               disabled: panel.joining,
-              children: "Войти"
+              children: words.enter.join
             })
           ]
         }),
@@ -12897,11 +13169,11 @@ Error generating stack: ` + x.message + `
         }) : panel.muted ? /* @__PURE__ */ jsx_runtime3.jsx("button", {
           className: "mute",
           onClick: () => panel.unmuteSite(),
-          children: "снова показывать на этом сайте"
+          children: words.enter.unmute
         }) : /* @__PURE__ */ jsx_runtime3.jsx("button", {
           className: "mute",
           onClick: () => panel.muteSite(),
-          children: "не показывать на этом сайте"
+          children: words.enter.mute
         })
       ]
     });
@@ -12977,7 +13249,7 @@ Error generating stack: ` + x.message + `
     return /* @__PURE__ */ jsx_runtime4.jsx("input", {
       ref: field,
       className: "name-field",
-      "aria-label": "Твоё имя",
+      "aria-label": words.enter.name,
       maxLength: MAX_NAME_LENGTH,
       defaultValue: name,
       onBlur: (e) => {
@@ -13003,14 +13275,16 @@ Error generating stack: ` + x.message + `
       });
     return /* @__PURE__ */ jsx_runtime4.jsxs("button", {
       className: "own-name",
-      title: "Сменить имя",
+      title: words.person.rename,
       onClick: () => setEditing(true),
       children: [
         /* @__PURE__ */ jsx_runtime4.jsxs("span", {
           className: "pname",
           children: [
             name,
-            " (ты)"
+            " (",
+            words.person.you,
+            ")"
           ]
         }),
         /* @__PURE__ */ jsx_runtime4.jsx(PencilIcon, {})
@@ -13020,17 +13294,6 @@ Error generating stack: ` + x.message + `
 
   // src/ui/components/presence-row.tsx
   var jsx_runtime5 = __toESM(require_jsx_runtime(), 1);
-  var STATE = {
-    offline: "нет связи",
-    away: "не у плеера",
-    other: "на другой странице",
-    off: "видео не запущено",
-    pick: "выбирает видео",
-    ad: "реклама",
-    buff: "грузит видео",
-    play: "смотрит",
-    pause: "на паузе"
-  };
   var KIND = {
     moving: "play",
     still: "pause",
@@ -13047,7 +13310,7 @@ Error generating stack: ` + x.message + `
     const bars = ms >= PING_BAD ? 1 : ms >= PING_SLOW ? 2 : 3;
     return /* @__PURE__ */ jsx_runtime5.jsxs("span", {
       className: `ping bars${bars}`,
-      title: "Пинг до сервера",
+      title: words.person.ping,
       children: [
         /* @__PURE__ */ jsx_runtime5.jsx("svg", {
           width: "10",
@@ -13065,7 +13328,8 @@ Error generating stack: ` + x.message + `
           }, height))
         }),
         Math.round(ms),
-        " мс"
+        " ",
+        words.person.ms
       ]
     });
   }
@@ -13082,8 +13346,8 @@ Error generating stack: ` + x.message + `
     const atPlayer = kind !== "offline" && kind !== "away" && kind !== "other";
     const kick = () => {
       panel.confirm({
-        text: `Вы уверены, что хотите исключить участника ${person.name}?`,
-        okLabel: "Исключить",
+        text: words.ask.kick(person.name),
+        okLabel: words.ask.kickOk,
         danger: true,
         action: () => panel.kick(person.id)
       });
@@ -13107,7 +13371,7 @@ Error generating stack: ` + x.message + `
             }),
             /* @__PURE__ */ jsx_runtime5.jsx("span", {
               className: `pstate ${kind}`,
-              children: STATE[kind]
+              children: words.person.state[kind]
             })
           ]
         }),
@@ -13125,7 +13389,7 @@ Error generating stack: ` + x.message + `
         }),
         person.me ? null : /* @__PURE__ */ jsx_runtime5.jsx("button", {
           className: "kick",
-          title: `Исключить ${person.name}`,
+          title: words.person.kick(person.name),
           onClick: kick,
           children: /* @__PURE__ */ jsx_runtime5.jsx("svg", {
             width: "9",
@@ -13526,65 +13790,63 @@ Error generating stack: ` + x.message + `
   // src/ui/components/sync-status.tsx
   var jsx_runtime8 = __toESM(require_jsx_runtime(), 1);
   var BY_SPEED_SEC = 2;
+  var { sync } = words;
   var WHY = {
-    ad: (name) => ({ kind: "ad", text: `ждём, пока ${name} досмотрит рекламу` }),
-    loading: (name) => ({ kind: "buffer", text: `ждём, пока ${name} догрузит видео` }),
-    blocked: (name) => ({ kind: "pause", text: `ждём, пока ${name} нажмёт на плеер` })
+    ad: (name) => ({ kind: "ad", text: sync.waitAd(name) }),
+    loading: (name) => ({ kind: "buffer", text: sync.waitLoading(name) }),
+    blocked: (name) => ({ kind: "pause", text: sync.waitPress(name) })
   };
   function adState({ player }) {
     const left = player.adRemaining();
     if (left !== null)
-      return { kind: "ad", text: `реклама, ещё ${left}с — синхра продолжится после неё` };
-    return {
-      kind: "ad",
-      text: player.hasVideo() ? "реклама — синхра продолжится после неё" : "реклама в плеере — синхра продолжится после неё"
-    };
+      return { kind: "ad", text: sync.adLeft(left) };
+    return { kind: "ad", text: player.hasVideo() ? sync.ad : sync.adInPlayer };
   }
   function catchingState(drift) {
     if (drift === null)
-      return { kind: "buffer", text: "синхронизируюсь…" };
+      return { kind: "buffer", text: sync.syncing };
     const abs = Math.abs(drift);
-    return abs < BY_SPEED_SEC ? { kind: "tune", text: `подтягиваю скоростью (${abs.toFixed(1)}с)` } : { kind: "catch", text: "догоняю перемоткой…" };
+    return abs < BY_SPEED_SEC ? { kind: "tune", text: sync.bySpeed(abs.toFixed(1)) } : { kind: "catch", text: sync.bySeek };
   }
   function noVideoState({ tab }) {
     const blocked = tab.blockedHost();
     if (!tab.hasPlayerFrame())
-      return { kind: "idle", text: "открой страницу с видео" };
-    return blocked !== null ? { kind: "idle", text: `нет доступа к плееру (${blocked})` } : { kind: "idle", text: "жду видео в плеере…" };
+      return { kind: "idle", text: sync.noPage };
+    return blocked !== null ? { kind: "idle", text: sync.noAccess(blocked) } : { kind: "idle", text: sync.noVideo };
   }
   function syncState(deps, view) {
     const { link, state, drift, people, waitingFor } = view;
-    const drifted = drift === null ? null : Math.abs(drift).toFixed(2);
+    const withDrift = (text) => drift === null ? text : sync.drift(text, Math.abs(drift).toFixed(2));
     const me = people.find((p) => p.me)?.mode ?? null;
     if (link !== "online")
-      return { kind: "buffer", text: "нет связи, возвращаюсь в комнату…" };
+      return { kind: "buffer", text: sync.offline };
     if (me === "stuck")
-      return { kind: "pause", text: "жду твой выбор в плеере" };
+      return { kind: "pause", text: sync.yourChoice };
     if (me === "blocked")
-      return { kind: "pause", text: "жду нажатия на плеер" };
+      return { kind: "pause", text: sync.yourPress };
     switch (state) {
       case "ad":
         return adState(deps);
       case "waiting": {
         const who = waitingFor.find((w) => !people.some((p) => p.me && p.id === w.id));
-        return who === undefined ? { kind: "buffer", text: "грузится видео…" } : WHY[who.why](who.name);
+        return who === undefined ? { kind: "buffer", text: sync.loading } : WHY[who.why](who.name);
       }
       case "loading":
-        return { kind: "buffer", text: "грузится видео…" };
+        return { kind: "buffer", text: sync.loading };
       case "together":
         if (!people.some((p) => !p.me && p.online))
-          return { kind: "idle", text: "сейчас в комнате только ты" };
-        return { kind: "ok", text: drifted === null ? "синхронно" : `синхронно (±${drifted}с)` };
+          return { kind: "idle", text: sync.alone };
+        return { kind: "ok", text: withDrift(sync.together) };
       case "catching":
         return catchingState(drift);
       case "paused":
         if (me === "idle" || me === null)
           return noVideoState(deps);
-        return { kind: "pause", text: drifted === null ? "пауза" : `пауза (±${drifted}с)` };
+        return { kind: "pause", text: withDrift(sync.paused) };
       case "ended":
-        return { kind: "pause", text: "серия закончилась" };
+        return { kind: "pause", text: sync.ended };
       case "away":
-        return deps.tab.hasVideo() ? { kind: "idle", text: "ты смотришь другое видео" } : noVideoState(deps);
+        return deps.tab.hasVideo() ? { kind: "idle", text: sync.otherVideo } : noVideoState(deps);
       case "none":
         return noVideoState(deps);
     }
@@ -13611,8 +13873,9 @@ Error generating stack: ` + x.message + `
   var EMPTY_CODE = "––––––";
   var COPY_FEEDBACK_MS = 900;
   function episodeLine(picked) {
-    return [picked?.episode?.label, picked?.dub?.label].filter(Boolean).join(" · ");
+    return names(picked).join(" · ");
   }
+  var names = (picked) => [words.room.episode(picked?.episode?.label ?? ""), picked?.dub?.label ?? ""].filter(Boolean);
   function CopyIcon() {
     return /* @__PURE__ */ jsx_runtime9.jsxs("svg", {
       width: "17",
@@ -13649,7 +13912,7 @@ Error generating stack: ` + x.message + `
     });
   }
   function EpisodeCard({ picked }) {
-    const [title, dub] = [picked?.episode?.label, picked?.dub?.label].filter(Boolean);
+    const [title, dub] = names(picked);
     if (title === undefined)
       return null;
     return /* @__PURE__ */ jsx_runtime9.jsxs("div", {
@@ -13703,9 +13966,9 @@ Error generating stack: ` + x.message + `
     };
     const leave = () => {
       panel.confirm({
-        title: "Выйти из комнаты?",
-        text: "Вы уверены, что хотите покинуть комнату?",
-        okLabel: "Покинуть",
+        title: words.ask.leaveTitle,
+        text: words.ask.leave,
+        okLabel: words.ask.leaveOk,
         danger: true,
         action: () => panel.leave()
       });
@@ -13717,7 +13980,7 @@ Error generating stack: ` + x.message + `
           className: copyState === "idle" ? "code" : "code said",
           role: "button",
           tabIndex: 0,
-          title: "Скопировать код",
+          title: words.room.copy,
           onClick: copyCode,
           onKeyDown: (e) => {
             if (e.key === "Enter" || e.key === " ") {
@@ -13726,13 +13989,13 @@ Error generating stack: ` + x.message + `
             }
           },
           children: [
-            copyState === "ok" ? "скопировано!" : copyState === "err" ? "не удалось" : code ?? EMPTY_CODE,
+            copyState === "ok" ? words.room.copied : copyState === "err" ? words.room.notCopied : code ?? EMPTY_CODE,
             copyState === "idle" ? /* @__PURE__ */ jsx_runtime9.jsx(CopyIcon, {}) : null
           ]
         }),
         /* @__PURE__ */ jsx_runtime9.jsx("div", {
           className: "muted",
-          children: "отправь код другу — он вводит его в этом же расширении"
+          children: words.room.share
         }),
         /* @__PURE__ */ jsx_runtime9.jsx(EpisodeCard, {
           picked: watching?.picked
@@ -13742,7 +14005,7 @@ Error generating stack: ` + x.message + `
         /* @__PURE__ */ jsx_runtime9.jsx("button", {
           className: "secondary",
           onClick: leave,
-          children: "Выйти из комнаты"
+          children: words.room.leave
         })
       ]
     });
@@ -13750,24 +14013,25 @@ Error generating stack: ` + x.message + `
 
   // src/ui/components/room-prompt.tsx
   var jsx_runtime10 = __toESM(require_jsx_runtime(), 1);
+  var { apart } = words;
   function targetHostLabel(url) {
     const host = new URL(url).hostname;
-    return host !== location.hostname ? `Перейти на ${host}` : "Перейти к этому видео";
+    return host !== location.hostname ? apart.goTo(host) : apart.goHere;
   }
   function leftRoomFilm({ panel, sync }) {
     return /* @__PURE__ */ jsx_runtime10.jsxs(jsx_runtime10.Fragment, {
       children: [
         /* @__PURE__ */ jsx_runtime10.jsx("div", {
-          children: "Ты открыл другое видео"
+          children: apart.left
         }),
         sync.view.canShare ? /* @__PURE__ */ jsx_runtime10.jsx("button", {
           onClick: () => panel.share(),
-          children: "Смотреть это вместе"
+          children: apart.shareThis
         }) : null,
         /* @__PURE__ */ jsx_runtime10.jsx("button", {
           className: "secondary",
           onClick: () => panel.acceptOffer(),
-          children: "Вернуться к комнате"
+          children: apart.back
         })
       ]
     });
@@ -13776,7 +14040,7 @@ Error generating stack: ` + x.message + `
     return /* @__PURE__ */ jsx_runtime10.jsxs(jsx_runtime10.Fragment, {
       children: [
         /* @__PURE__ */ jsx_runtime10.jsx("div", {
-          children: film.title === "" ? "В комнате смотрят другое видео" : `Друг смотрит: ${film.title}`
+          children: film.title === "" ? apart.otherFilm : apart.friendWatches(film.title)
         }),
         /* @__PURE__ */ jsx_runtime10.jsx("button", {
           onClick: () => panel.acceptOffer(),
@@ -13785,12 +14049,12 @@ Error generating stack: ` + x.message + `
         /* @__PURE__ */ jsx_runtime10.jsx("button", {
           className: "secondary",
           onClick: () => panel.declineOffer(),
-          children: "Остаться здесь"
+          children: apart.stay
         }),
         sync.view.canShare ? /* @__PURE__ */ jsx_runtime10.jsx("button", {
           className: "secondary",
           onClick: () => panel.share(),
-          children: "Смотреть моё видео вместе"
+          children: apart.shareMine
         }) : null
       ]
     });
@@ -13800,27 +14064,27 @@ Error generating stack: ` + x.message + `
     if (need?.what === "pick") {
       const label = episodeLine(watching?.picked) || need.wanted;
       return {
-        title: label === "" ? "В комнате смотрят другую серию" : `В комнате смотрят: ${label}`,
-        text: "не смог переключить сам — выбери эту серию и озвучку в плеере вручную"
+        title: label === "" ? apart.otherEpisode : apart.roomWatches(label),
+        text: apart.pickYourself
       };
     }
     if (need?.what === "no-player") {
-      return { title: "Ни один плеер не запустился", text: "попробуй выбрать другой плеер на странице вручную" };
+      return { title: apart.noPlayer[0], text: apart.noPlayer[1] };
     }
     if (tab.hasVideo() || !tab.hasPlayerFrame())
       return null;
     const blocked = tab.blockedHost();
     if (blocked !== null) {
       return {
-        title: `Плеер на ${blocked} — нет доступа`,
-        text: "нажми иконку Mirix Together в панели Chrome (справа от адресной строки) " + "и разреши доступ — страница перезагрузится"
+        title: apart.noAccess(blocked),
+        text: apart.allow
       };
     }
     if (sync.view.state === "away")
       return null;
     return {
-      title: "Идёт реклама или заставка",
-      text: "синхронизация включится, как только пойдёт серия",
+      title: apart.intro[0],
+      text: apart.intro[1],
       calm: true
     };
   }
@@ -14034,7 +14298,7 @@ Error generating stack: ` + x.message + `
       "aria-label": "Mirix Together",
       "aria-expanded": !panel.collapsed,
       className: classes.join(" "),
-      title: "Mirix Together — открыть панель, перетащить за иконку",
+      title: words.pill,
       style: { right: `${pos.right}px`, bottom: `${pos.bottom}px` },
       onPointerDown,
       onKeyDown: (e) => {
@@ -14570,7 +14834,6 @@ Error generating stack: ` + x.message + `
 
   // src/ui/mount.tsx
   var jsx_runtime14 = __toESM(require_jsx_runtime(), 1);
-  var GUEST = "Гость";
   var TICK_MS2 = 250;
 
   class PanelController {
@@ -14578,7 +14841,7 @@ Error generating stack: ` + x.message + `
     summoned = false;
     muted = null;
     dialog = null;
-    name = GUEST;
+    name = words.guest;
     store = new PanelStore;
     #parts;
     #host;
@@ -14593,6 +14856,7 @@ Error generating stack: ` + x.message + `
       document.getElementById(PANEL_ID)?.remove();
       const host = document.createElement("div");
       host.id = PANEL_ID;
+      host.lang = LANG;
       this.#host = host;
       const shadow = host.attachShadow({ mode: "closed" });
       for (const type of ["keydown", "keyup", "keypress"]) {
@@ -14654,16 +14918,13 @@ Error generating stack: ` + x.message + `
       return this.#entering !== null || this.#parts.sync.view.link === "connecting";
     }
     get statusText() {
+      const { status } = words;
       if (this.#entering === "create")
-        return "создаю комнату…";
+        return status.creating;
       if (this.#entering === "join")
-        return "вхожу…";
+        return status.joining;
       const { link } = this.#parts.sync.view;
-      if (link === "online")
-        return "в комнате";
-      if (link === "lost")
-        return "переподключение…";
-      return link === "connecting" ? "возвращаюсь в комнату…" : "не в комнате";
+      return link === "online" || link === "lost" || link === "connecting" ? status[link] : status.out;
     }
     get refused() {
       return this.#refused;
@@ -14746,8 +15007,8 @@ Error generating stack: ` + x.message + `
     }
     muteSite() {
       this.confirm({
-        text: `Больше не показывать Mirix Together на ${siteLabel()}? Вернуть можно иконкой расширения в панели браузера.`,
-        okLabel: "Не показывать",
+        text: words.ask.mute(siteLabel()),
+        okLabel: words.ask.muteOk,
         action: () => {
           this.muted = true;
           this.summoned = false;
