@@ -62,11 +62,15 @@ export interface Taste {
   pageNext: boolean
   /** На YummyAnime есть второй плеер, и озвучек в нём меньше. */
   secondPlayer: boolean
+  /** Насколько занятая страница задерживает события видео, мс. */
+  busy(): number
   /** Какую озвучку сайт ставит вместо отсутствующей. 0 - первую, -1 - последнюю. */
   favourite: 0 | -1
 }
 
 const TAB = 1
+/** Сколько надо держать кнопку, чтобы AniBoom ускорил видео. */
+const HOLD_SPEED_MS = 300
 /** Столько service worker живёт без дела. */
 const IDLE_MS = 30_000
 
@@ -181,6 +185,8 @@ export class Tab {
   site: FakeSite | null = null
   /** Серия, которую в плеере со списками смотрели последней. */
   lastShown: string | null = null
+  /** Держит кнопку мыши на видео. */
+  isHolding = false
   /** Как редко браузер даёт таймеры фоновой вкладке. 0 - вкладка на виду. */
   hiddenGap = 0
   readonly docs = new Set<Doc>()
@@ -205,7 +211,7 @@ export class Tab {
       ads: [], adSilence: () => sim.between(4500, 6000), preroll: 0, knowsCredits: false, twoSteps: false,
       resume: () => (sim.random() < 0.5 ? 0 : sim.between(30, 600)),
       broken: [], marksBroken: true, siteSwitches: false, missing: [], clickDelay: 0, startDelay: null, sliced: false, gap: 0.6, flaky: () => false, reload: () => sim.between(100, 700), pageLoad: () => sim.between(200, 1500), filmDelay: 0, unload: 0, remembers: false, listDelay: 0, longList: false,
-      soundAllowed: true, autoNext: true, pageNext: false, secondPlayer: false, favourite: 0,
+      soundAllowed: true, autoNext: true, pageNext: false, secondPlayer: false, busy: () => 0, favourite: 0,
       ...taste,
     }
     this.machine = new Machine(sim, sim.between(-3e5, 3e5), sim.between(-5e-5, 5e-5))
@@ -270,6 +276,7 @@ export class Tab {
       net: this.taste.net,
       allowed: () => this.activated || this.taste.soundAllowed,
       drift: this.sim.between(-5e-5, 5e-5),
+      busy: () => this.taste.busy(),
       ...options,
     })
     this.machine.watchSleep(asleep => video.sleep(asleep))
@@ -361,6 +368,33 @@ export class Tab {
   setSpeed(speed: number): void {
     this.site!.playerDoc!.tap()
     this.video!.playbackRate = speed
+  }
+
+  /**
+   * Нажал на видео в AniBoom и держит, а отпускает тем, что здесь вернулось. Через 300 мс плеер ускоряет вдвое, стоявшее
+   * видео ещё и пускает. Отпустили - ставит скорость 1 и возвращает паузу, если она была. Щелчком он это не считает.
+   * returnsOwn - плеер, который вместо единицы возвращает скорость, какую застал.
+   */
+  holdVideo(returnsOwn = false): () => void {
+    const doc = this.site!.playerDoc!
+    const video = this.video!
+    let found: { paused: boolean; rate: number } | null = null
+    this.isHolding = true
+    doc.touch('down')
+    doc.after(HOLD_SPEED_MS, () => {
+      if (!this.isHolding) return
+      found = { paused: video.paused, rate: video.playbackRate }
+      if (found.paused) void video.play().catch(() => {})
+      video.playbackRate = 2
+    })
+    return () => {
+      this.isHolding = false
+      if (!doc.alive) return
+      doc.touch('up')
+      if (!found) return
+      video.playbackRate = returnsOwn ? found.rate : 1
+      if (found.paused) video.pause()
+    }
   }
 
   async drag(points: number[]): Promise<void> {

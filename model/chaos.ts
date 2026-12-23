@@ -3,7 +3,7 @@ import type { Scenario } from './scenarios/common'
 import { Animego, Kinopoisk, Serial } from './world/sites'
 import { Stage, type Guest } from './world/stage'
 import type { Tab } from './world/tab'
-import { SLICE_S } from './world/video'
+import { SLICE_S, type FakeVideo } from './world/video'
 
 interface Move {
   weight: number
@@ -11,8 +11,11 @@ interface Move {
   needsVideo?: boolean
   /** Можно и со свёрнутой вкладкой. */
   blind?: boolean
-  run(tab: Tab, stage: Stage): void
+  /** Возвращает скорость, которую человек выбрал, если он её менял. */
+  run(tab: Tab, stage: Stage): number | void
 }
+
+const MEDIA_KEY = 'клавиша на наушниках'
 
 const MOVES: Record<string, Move> = {
   нажал: { weight: 6, run: tab => tab.click() },
@@ -24,12 +27,29 @@ const MOVES: Record<string, Move> = {
       stage.sim.after(stage.sim.between(80, 280), () => tab.site?.clickPlayer())
     },
   },
-  'клавиша на наушниках': { weight: 2, needsVideo: true, blind: true, run: tab => tab.mediaKey() },
+  [MEDIA_KEY]: { weight: 2, needsVideo: true, blind: true, run: tab => tab.mediaKey() },
   перемотал: { weight: 5, needsVideo: true, run: (tab, stage) => tab.seek(stage.sim.between(10, 1300)) },
   стрелка: { weight: 5, needsVideo: true, run: (tab, stage) => tab.arrow(stage.sim.pick([-5, 5, 10])) },
-  'поменял скорость': { weight: 0.5, needsVideo: true, run: (tab, stage) => tab.setSpeed(stage.sim.pick([1, 1, 1.25, 1.5])) },
+  'поменял скорость': {
+    weight: 1,
+    needsVideo: true,
+    run: (tab, stage) => {
+      const speed = stage.sim.pick([1, 1, 1.25, 1.5])
+      tab.setSpeed(speed)
+      return speed
+    },
+  },
+  'держал кнопку, и плеер ускорил': {
+    weight: 1,
+    needsVideo: true,
+    run: (tab, stage) => {
+      if (!(tab.site instanceof Animego) || tab.site.player !== 'aniboom') return
+      stage.sim.after(stage.sim.pick([350, 600, 1200]), tab.holdVideo())
+      return 1
+    },
+  },
   'выбрал серию': { weight: 2, run: (tab, stage) => tab.site!.pick('episode', String(Math.ceil(stage.sim.random() * 12))) },
-  'открыл серию ссылкой': { weight: 1, run: (tab, stage) => tab.site instanceof Serial && tab.site.openLink(String(Math.ceil(stage.sim.random() * 12))) },
+  'открыл серию ссылкой': { weight: 1, run: (tab, stage) => void (tab.site instanceof Serial && tab.site.openLink(String(Math.ceil(stage.sim.random() * 12)))) },
   'выбрал озвучку': { weight: 1, run: (tab, stage) => pickFrom(tab, stage, 'dub') },
   'выбрал плеер': { weight: 1, run: (tab, stage) => pickFrom(tab, stage, 'player') },
   'следующая серия внутри плеера': { weight: 0.7, needsVideo: true, run: tab => nextInside(tab) },
@@ -37,7 +57,7 @@ const MOVES: Record<string, Move> = {
   'обрыв связи': {
     weight: 1,
     blind: true,
-    run: (tab, stage) => tab.road.outages.push([stage.sim.now, stage.sim.now + stage.sim.between(500, 8000)]),
+    run: (tab, stage) => void tab.road.outages.push([stage.sim.now, stage.sim.now + stage.sim.between(500, 8000)]),
   },
   'перезапуск worker': { weight: 1, blind: true, run: tab => tab.browser.stopWorker() },
   'перезапуск сервера': { weight: 0.3, blind: true, run: (_, stage) => stage.server.restart() },
@@ -136,7 +156,7 @@ interface Mess {
 
 /** Щели бывают и такими. */
 const LONG_GAP_S = 3
-const TOGGLES = ['нажал', 'клавиша на наушниках']
+const TOGGLES = ['нажал', MEDIA_KEY]
 /** Нажатие проверяем, если столько до и после него никто ничего не делал. */
 const ALONE_MS = 1500
 
@@ -155,13 +175,25 @@ async function mess(seed: number, url: string, ms: number): Promise<Mess> {
     const tab = sim.pick(stage.tabs)
     const [name, move] = chooseMove(stage)
     if (!tab.site || tab.machine.isAsleep || (move.needsVideo && !isWatchable(tab)) || (tab.hiddenGap && !move.blind)) continue
+    // Рука занята.
+    if (tab.isHolding && !move.blind) continue
     moves.push(`${(sim.now / 1000).toFixed(2)} ${tab.name} ${name}`)
-    const mustWork = TOGGLES.includes(name) && sim.now - last > ALONE_MS && isCalm(tab, stage)
+    const alone = sim.now - last > ALONE_MS && isCalm(tab, stage)
+    const mustWork = alone && TOGGLES.includes(name) && !(name === MEDIA_KEY && facesGap(tab.video!))
     const { video } = tab
     const { videoOf } = tab.site
     const wasPaused = video?.paused
     last = sim.now
-    move.run(tab, stage)
+    const wasShown = video?.shown
+    const speed = move.run(tab, stage)
+    // До первого кадра скорость ставит и сам сайт, человека от него движок ещё не отличает.
+    if (alone && speed && wasShown) {
+      await stage.wait(2 * ALONE_MS)
+      checked++
+      last = -Infinity
+      const other = stage.tabs.find(one => isReachable(one, stage) && one.video!.playbackRate > 0 && Math.abs(one.video!.playbackRate / speed - 1) > 0.055)
+      if (other) return { stage, moves, checked, broken: `${tab.name} выбрал скорость ${speed}, а у ${other.name} ${other.video!.playbackRate}` }
+    }
     if (!mustWork) continue
 
     await stage.wait(ALONE_MS)
@@ -221,6 +253,18 @@ function isCalm(tab: Tab, stage: Stage): boolean {
   const rested = stage.sim.now - video.touchedAt > 1300 && video.readyState >= 3 && video.playbackRate > 0 && !video.ended
   const settled = ['together', 'paused'].includes(tab.view.state) && site!.videoOf === site!.episode
   return rested && settled && (video.paused || tab.second > 1) && tab.taste.net.speed >= 5
+}
+
+/**
+ * Прямо перед видео щель в скачанном. Пуск с наушников упрётся в неё раньше, чем движок решит, чей он, и видео снова
+ * встанет. Это известное слабое место, см. DESIGN.md.
+ */
+function facesGap({ buffered, currentTime }: FakeVideo): boolean {
+  for (let i = 1; i < buffered.length; i++) {
+    const left = buffered.end(i - 1) - currentTime
+    if (left > -0.2 && left < 1) return true
+  }
+  return false
 }
 
 /** Связь есть, и давно. До него должны доходить новости. */

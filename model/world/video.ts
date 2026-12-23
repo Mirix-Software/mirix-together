@@ -29,6 +29,8 @@ export interface VideoOptions {
   sliced?: boolean
   /** Настолько данные бывают дальше, чем просили, секунды. На живом сайте доходит до 2,6. */
   gap?: number
+  /** Страница занята. На столько мс опаздывают события видео, само оно меняется сразу. */
+  busy?(): number
 }
 
 const STEP_MS = 20
@@ -44,6 +46,8 @@ export class FakeVideo implements VideoLike {
   isConnected = true
   /** Все остановки, пуски и перемотки, чтобы проверки видели и мелькание. */
   readonly history: { at: number; what: string; second: number }[] = []
+  /** Кадры этой серии уже шли. */
+  shown = false
   /** Когда с видео последний раз хоть что-то было, вместе со скоростью. */
   touchedAt = 0
 
@@ -74,6 +78,7 @@ export class FakeVideo implements VideoLike {
   unload(): void {
     this.epoch++
     if (this.readyState > 0) this.emit('emptied')
+    this.shown = false
     Object.assign(this, { paused: true, ended: false, seeking: false, readyState: 0, duration: NaN, base: 0 })
     this.changeRate(1)
   }
@@ -244,6 +249,7 @@ export class FakeVideo implements VideoLike {
       if (!this.paused) this.emit('playing')
       this.releaseRate()
     } else if (this.flows()) {
+      this.shown ||= this.currentTime > this.base + 0.05
       if (this.currentTime >= this.duration - 0.005) {
         this.base = this.duration
         this.paused = true
@@ -338,7 +344,7 @@ export class FakeVideo implements VideoLike {
   }
 
   private emit(type: string): void {
-    this.eventAt = Math.max(this.eventAt, this.sim.now + this.sim.between(0.2, 2))
+    this.eventAt = Math.max(this.eventAt, this.sim.now + this.sim.between(0.2, 2) + (this.options.busy?.() ?? 0))
     this.sim.after(this.eventAt - this.sim.now, () => {
       for (const listener of [...(this.listeners.get(type) ?? [])]) listener()
     })

@@ -56,7 +56,7 @@ export class Follower {
     this.loadingFor = reins.isReady ? null : (this.loadingFor ?? this.newest)
     const mayGo = wait === null || wait.for === 'anyone' || wait.who.every(one => one.id === me)
 
-    if (!room.playing || !mayGo) return this.hold(reins.nearest(goal), room.playing)
+    if (!room.playing || !mayGo) return this.hold(reins.nearest(goal), room.speed, room.playing)
     if (reins.duration - goal < 0.3) return null
     if (wait) return this.goFirst(reins.nearest(goal), room.speed)
     if (room.last.seek !== this.sought.stamp) this.sought = { stamp: room.last.seek, at: this.steady() }
@@ -73,13 +73,15 @@ export class Follower {
   }
 
   /** Стоять на секунде комнаты. waiting - комната играет, но кого-то ждёт. */
-  private hold(goal: number, waiting: boolean): null {
+  private hold(goal: number, speed: number, waiting: boolean): null {
     const { reins } = this
     if (!reins.paused) {
       this.log('hold', { goal: round(goal) })
       reins.pause(waiting)
     } else if (!waiting) reins.settle()
     this.trimming = false
+    // Человек пустит его сам, и поехать оно должно уже со скоростью комнаты.
+    reins.setSpeed(speed)
     const far = Math.abs(reins.position - goal) > STILL_ERROR
     if (far && (!reins.video!.seeking || this.isOutdated()) && !reins.isSeekingTo(goal)) this.seek(goal)
     return null
@@ -175,7 +177,7 @@ export class Follower {
   private trim(error: number, speed: number): void {
     this.trimming = Math.abs(error) > (this.trimming ? TRIM_STOP : TRIM_START)
     const push = this.trimming ? Math.min(TRIM_MAX, Math.max(-TRIM_MAX, -error / 1.5)) : 0
-    this.reins.setSpeed(speed * (1 + push))
+    this.reins.setSpeed(speed, push)
   }
 
   private seek(to: number): void {

@@ -11528,7 +11528,7 @@ Error generating stack: ` + x.message + `
       this.loadingFor = reins.isReady ? null : this.loadingFor ?? this.newest;
       const mayGo = wait === null || wait.for === "anyone" || wait.who.every((one) => one.id === me);
       if (!room.playing || !mayGo)
-        return this.hold(reins.nearest(goal), room.playing);
+        return this.hold(reins.nearest(goal), room.speed, room.playing);
       if (reins.duration - goal < 0.3)
         return null;
       if (wait)
@@ -11546,7 +11546,7 @@ Error generating stack: ` + x.message + `
       if (pace.waited(this.steady()) > patience)
         reins.crossGap(gap.end);
     }
-    hold(goal, waiting) {
+    hold(goal, speed, waiting) {
       const { reins } = this;
       if (!reins.paused) {
         this.log("hold", { goal: round(goal) });
@@ -11554,6 +11554,7 @@ Error generating stack: ` + x.message + `
       } else if (!waiting)
         reins.settle();
       this.trimming = false;
+      reins.setSpeed(speed);
       const far = Math.abs(reins.position - goal) > STILL_ERROR;
       if (far && (!reins.video.seeking || this.isOutdated()) && !reins.isSeekingTo(goal))
         this.seek(goal);
@@ -11642,7 +11643,7 @@ Error generating stack: ` + x.message + `
     trim(error, speed) {
       this.trimming = Math.abs(error) > (this.trimming ? TRIM_STOP : TRIM_START);
       const push = this.trimming ? Math.min(TRIM_MAX, Math.max(-TRIM_MAX, -error / 1.5)) : 0;
-      this.reins.setSpeed(speed * (1 + push));
+      this.reins.setSpeed(speed, push);
     }
     seek(to) {
       this.loadingFor = this.newest;
@@ -11805,7 +11806,9 @@ Error generating stack: ` + x.message + `
     oldStart = Infinity;
     seconds = SAME;
     sought = { second: 0, at: -Infinity };
-    speed = 1;
+    rate = 1;
+    tuned = { rate: 1, speed: 1 };
+    tunedBefore = this.tuned;
     knockedAt = -Infinity;
     askedAt = null;
     cancelled = false;
@@ -11821,6 +11824,7 @@ Error generating stack: ` + x.message + `
       this.video = video;
       this.paused = video?.paused ?? true;
       this.moved = video !== null && !video.paused && video.readyState >= 3 && video.currentTime > 1;
+      this.rate = video?.playbackRate || 1;
       this.askedAt = null;
       this.starting = false;
       this.stalledAt = null;
@@ -11904,8 +11908,14 @@ Error generating stack: ` + x.message + `
     isOurSeek() {
       return Math.abs(this.video.currentTime - this.sought.second) < 0.02 && this.host.steady() - this.sought.at < 1000;
     }
-    isOurSpeed() {
-      return Math.abs(this.video.playbackRate - this.speed) < 0.001;
+    foreignSpeed() {
+      const { playbackRate } = this.video;
+      if (playbackRate === 0 || isSame(playbackRate, this.rate))
+        return null;
+      this.rate = playbackRate;
+      const ours = [this.tuned, this.tunedBefore].find(({ rate }) => isSame(playbackRate, rate));
+      this.tunedBefore = this.tuned;
+      return ours?.speed ?? playbackRate;
     }
     noteChange(change) {
       this.changes = [...this.changes.filter((old) => change.at - old.at < CHANGES_MS), change];
@@ -11961,12 +11971,14 @@ Error generating stack: ` + x.message + `
     isSeekingTo(to) {
       return Math.abs(this.sought.second - this.seconds.toVideo(to)) < 0.02 && this.host.steady() - this.sought.at < 1500;
     }
-    setSpeed(speed) {
+    setSpeed(speed, push = 0) {
       const video = this.video;
-      if (video.playbackRate === 0 || Math.abs(video.playbackRate - speed) < 0.002)
+      const rate = speed * (1 + push);
+      if (video.playbackRate === 0 || Math.abs(video.playbackRate - rate) < 0.002)
         return;
-      this.speed = speed;
-      video.playbackRate = speed;
+      this.rate = rate;
+      this.tuned = { rate, speed };
+      video.playbackRate = rate;
     }
     insist() {
       this.askedAt = null;
@@ -11992,6 +12004,9 @@ Error generating stack: ` + x.message + `
       this.paused = video.paused;
     }
   }
+  function isSame(one, other) {
+    return Math.abs(one - other) < 0.001;
+  }
 
   // src/sync/extension/player.ts
   var TICK_MS = 250;
@@ -12016,7 +12031,7 @@ Error generating stack: ` + x.message + `
   var REPORT_MS = 1000;
   var REPORT_STILL_MS = 3000;
   var NOTHING = { video: null, canStart: false, ad: false };
-  var WATCHED = ["pause", "playing", "waiting", "canplay", "seeked", "loadedmetadata", "ended"];
+  var WATCHED = ["pause", "playing", "waiting", "canplay", "seeked", "loadedmetadata", "ended", "ratechange"];
 
   class PlayerAgent {
     host;
@@ -12045,6 +12060,7 @@ Error generating stack: ` + x.message + `
     handSeekAt = null;
     unblockAt = null;
     undecided = null;
+    touchedAtZero = false;
     starts = { count: 0, at: -Infinity };
     started = false;
     restartedAt = -Infinity;
@@ -12173,6 +12189,8 @@ Error generating stack: ` + x.message + `
         this.toggled(reins.video.paused);
       else
         this.undecided = null;
+      if (reins.video)
+        this.noticeSpeed(now);
       if (reins.video && !reins.video.seeking)
         reins.remember();
     }
@@ -12203,7 +12221,6 @@ Error generating stack: ` + x.message + `
           this.poke();
         }],
         ["seeking", () => this.sought()],
-        ["ratechange", () => this.speedChanged()],
         ["emptied", () => {
           this.startOver(video);
           this.poke();
@@ -12226,6 +12243,7 @@ Error generating stack: ` + x.message + `
       this.works = false;
       this.handSeekAt = null;
       this.undecided = null;
+      this.touchedAtZero = false;
       this.disturbedAt = this.bornAt = now;
     }
     takeBackPause(because) {
@@ -12344,20 +12362,19 @@ Error generating stack: ` + x.message + `
       if (second !== null)
         this.press({ do: "seek", to: second, sel: this.room()?.sel ?? 0, loading });
     }
-    speedChanged() {
+    noticeSpeed(now) {
       const { reins } = this;
-      const now = this.host.steady();
-      const speed = reins.video.playbackRate;
-      if (speed > 0 && !reins.isOurSpeed()) {
-        const settled = reins.moved && now - this.bornAt > SPEED_SETTLED_MS;
-        const human = settled && this.hands.recent(now, SEEK_HAND_MS) !== null;
-        this.log("speed", { speed, human });
-        if (!human)
-          this.fights.push(now);
-        else if (speed >= LIMITS.speedMin && speed <= LIMITS.speedMax)
-          this.press({ do: "speed", value: speed });
-      }
-      this.poke();
+      const touched = this.touchedAtZero || this.lastHand(SEEK_HAND_MS) !== null;
+      this.touchedAtZero = touched && reins.video.playbackRate === 0;
+      const speed = reins.foreignSpeed();
+      if (speed === null)
+        return;
+      const human = touched && reins.moved && now - this.bornAt > SPEED_SETTLED_MS;
+      this.log("speed", { speed, human });
+      if (!human)
+        this.fights.push(now);
+      else if (speed >= LIMITS.speedMin && speed <= LIMITS.speedMax)
+        this.press({ do: "speed", value: speed });
     }
     unanswered() {
       return this.hands.unanswered(Math.max(this.host.steady() - ANSWER_MS, this.bornAt));
@@ -12670,7 +12687,7 @@ Error generating stack: ` + x.message + `
   var import_react12 = __toESM(require_react(), 1);
 
   // src/shared/build.ts
-  var BUILD_VERSION = "3.0.1";
+  var BUILD_VERSION = "3.0.2";
 
   // src/ui/components/confirm-dialog.tsx
   var import_react2 = __toESM(require_react(), 1);
