@@ -12,7 +12,7 @@
 // `/*! … */`), поэтому все пояснения к синхронизации живут в src/ и в zip для
 // стора не попадают. Отдельной опции, чтобы их сохранить, у Bun.build нет.
 
-import { watch } from 'node:fs';
+import { readdirSync, readFileSync, watch } from 'node:fs';
 import { cp, rm } from 'node:fs/promises';
 
 const ROOT = import.meta.dir;
@@ -160,10 +160,8 @@ const GECKO_ANDROID_MIN_VERSION = '142.0';
 // обратно (скажем, ради ESR), сборка должна сказать об этом вслух.
 const DATA_COLLECTION_SINCE = 140;
 const DATA_COLLECTION_SINCE_ANDROID = 142;
-// Название в AMO своё: витрины разные, и вес в поиске там считается отдельно.
-// Живёт оно здесь, вместе с остальными отличиями манифеста, а не вторым файлом:
-// два манифеста с разными именами разъехались бы на первой же правке.
-const GECKO_NAME = 'Mirix — смотреть аниме и фильмы вместе';
+// Название в AMO своё, там оно короче, чем разрешает Chrome. Оба лежат рядом в _locales.
+const GECKO_NAME = '__MSG_nameFirefox__';
 
 // AMO требует объявить сбор данных явно, иначе загрузка падает с
 // «The "data_collection_permissions" property is missing».
@@ -191,22 +189,23 @@ const GECKO_DATA_COLLECTION = {
 // Стор молча не прощает длинные поля: загрузка падает с «/name must NOT have
 // more than 45 characters», причём уже после сборки и упаковки. Проверяем на
 // сборке, чтобы узнавать об этом здесь, а не в форме загрузки.
-const MAX_NAME_LENGTH = 45;
-const MAX_DESCRIPTION_LENGTH = 132;
+//
+// Название и описание лежат в _locales, по файлу на язык. По этим же папкам
+// магазины понимают, на каких языках делать страницу расширения.
+const LOCALES_DIR = `${ROOT}/_locales`;
+const MAX_LENGTH = { name: { chrome: 75, firefox: 45 }, description: { chrome: 132, firefox: 132 } };
 
-function checkStoreLimits(manifest: Record<string, unknown>, target: string): void {
-  const fields: Array<[string, number]> = [
-    ['name', MAX_NAME_LENGTH],
-    ['description', MAX_DESCRIPTION_LENGTH]
-  ];
-  for (const [field, limit] of fields) {
-    const value = manifest[field];
-    if (typeof value !== 'string' || value.length <= limit) continue;
-    console.error(
-      `[build] ${target}: ${field} — ${value.length} символов при лимите ${limit}\n` +
-      `        «${value}»`
-    );
-    process.exit(1);
+function checkStoreLimits(manifest: Record<string, unknown>, target: 'chrome' | 'firefox'): void {
+  for (const lang of readdirSync(LOCALES_DIR)) {
+    const messages = JSON.parse(readFileSync(`${LOCALES_DIR}/${lang}/messages.json`, 'utf8')) as Record<string, { message: string }>;
+    for (const [field, limits] of Object.entries(MAX_LENGTH)) {
+      const key = /^__MSG_(\w+)__$/u.exec(String(manifest[field]))?.[1] ?? '';
+      const text = messages[key]?.message ?? '';
+      const limit = limits[target];
+      if (text !== '' && text.length <= limit) continue;
+      console.error(`[build] ${target}, ${lang}: ${field} — ${text.length} символов при лимите ${limit}\n        «${text}»`);
+      process.exit(1);
+    }
   }
 }
 
@@ -253,8 +252,8 @@ function firefoxManifest(manifest: Record<string, unknown>): Record<string, unkn
   return out;
 }
 
-// Самодостаточный каталог: манифест плюс те же dist/ и icons/, что грузит
-// Chrome. Его можно указать в about:debugging и им же паковать зип для AMO.
+// Самодостаточный каталог: манифест плюс те же dist/, icons/ и _locales/, что
+// грузит Chrome. Его можно указать в about:debugging и им же паковать зип для AMO.
 async function emitFirefox(): Promise<void> {
   const manifest = JSON.parse(await Bun.file(`${ROOT}/manifest.json`).text()) as Record<string, unknown>;
   await rm(FIREFOX_DIR, { recursive: true, force: true });
@@ -264,6 +263,7 @@ async function emitFirefox(): Promise<void> {
   );
   await cp(OUT_DIR, `${FIREFOX_DIR}/dist`, { recursive: true });
   await cp(`${ROOT}/icons`, `${FIREFOX_DIR}/icons`, { recursive: true });
+  await cp(LOCALES_DIR, `${FIREFOX_DIR}/_locales`, { recursive: true });
   console.info(`[build] firefox/ готов (about:debugging → загрузить временное дополнение)`);
 }
 
