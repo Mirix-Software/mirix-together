@@ -1,7 +1,7 @@
 // Нажатия на плеере. Дошло, сошлось, ничего не пропало и не отменилось.
 import { Stage } from '../world/stage'
 import type { Tab } from '../world/tab'
-import { ANIME, check, jerks, KINO, onAnime, stops, type Scenario } from './common'
+import { ANIME, check, jerks, KINO, on, onAnime, stops, type Scenario } from './common'
 
 /**
  * Плеер Yummy. После перемотки останавливает видео сам, пока нет места или отдельной дорожки озвучки, а пуск в это время
@@ -44,6 +44,17 @@ function likeYummy({ sim, video, animego }: Tab, stopsOnSeek = true): void {
   }
   Object.assign(frame, { play: () => it.paused && start(), pause: stop, toggle })
 }
+
+/** Все переходят на AniBoom. */
+async function toAniboom(stage: Stage): Promise<void> {
+  stage.a.site!.pick('player', 'aniboom')
+  await stage.wait(500)
+  await stage.need(() => stage.together(), 'не пошли на AniBoom')
+  await stage.wait(4000)
+}
+
+/** Скорость у всех такая. Разницу до 5 % вносит сама подстройка. */
+export const goAt = (stage: Stage, speed: number): boolean => stage.tabs.every(tab => Math.abs(tab.video!.playbackRate / speed - 1) < 0.055)
 
 export const presses: Scenario[] = [
   {
@@ -542,7 +553,8 @@ export const presses: Scenario[] = [
     limits: { 'оба готовы, мс': { usual: 900, worst: 1500 }, 'пошли после паузы, мс': { usual: 300, worst: 500 }, 'дёргало потом': { worst: 0 } },
     async run(seed) {
       const taste = { sliced: true, gap: 5 }
-      const stage = await onAnime(seed, [{ taste }, { taste }], 300)
+      // С триста второй секунды, чтобы пауза не пришлась ровно на стык кусков.
+      const stage = await onAnime(seed, [{ taste }, { taste }], 302)
       const { sim, a } = stage
       await stage.toggle(a)
       await stage.wait(1500)
@@ -716,12 +728,7 @@ export const presses: Scenario[] = [
     async run(seed) {
       const stage = await onAnime(seed, undefined, 200)
       // AniBoom, пока грузится, сам ставит скорость 0. Это не человек.
-      if (seed % 2) {
-        stage.a.site!.pick('player', 'aniboom')
-        await stage.wait(500)
-        await stage.need(() => stage.together(), 'не пошли на AniBoom')
-        await stage.wait(4000)
-      }
+      if (seed % 2) await toAniboom(stage)
       stage.a.setSpeed(1.5)
       const took = await stage.need(() => Math.abs(stage.b.video!.playbackRate - 1.5) < 0.08, 'скорость не дошла', 3000)
       stage.b.seek(700)
@@ -729,6 +736,154 @@ export const presses: Scenario[] = [
       await stage.wait(10_000)
       check(stage.tabs.every(tab => Math.abs(tab.video!.playbackRate - 1.5) < 0.08), 'скорость потерялась', stage)
       return { 'у второго через, мс': took, 'разошлись, с': stage.gap() }
+    },
+  },
+  {
+    name: 'скорость из меню туда и обратно',
+    seeds: 60,
+    limits: { 'обычная у обоих через, мс': { worst: 100 } },
+    async run(seed) {
+      const stage = await onAnime(seed, undefined, 200)
+      if (seed % 2) await toAniboom(stage)
+      stage.a.setSpeed(1.5)
+      await stage.need(() => goAt(stage, 1.5), 'скорость не дошла', 3000)
+      await stage.wait(stage.sim.between(300, 6000))
+      stage.a.setSpeed(1)
+      const took = await stage.need(() => goAt(stage, 1), 'обычная скорость не вернулась', 3000)
+      await stage.wait(5000)
+      check(goAt(stage, 1) && stage.together(), 'обычная скорость не удержалась', stage)
+      return { 'обычная у обоих через, мс': took }
+    },
+  },
+  {
+    name: 'держит кнопку, плеер ускоряет вдвое',
+    seeds: 120,
+    limits: { 'обычная у обоих через, мс': { worst: 100 }, 'разошлись, с': { worst: 0.15 } },
+    async run(seed) {
+      const stage = await onAnime(seed, undefined, 200)
+      const { a, b, sim } = stage
+      await toAniboom(stage)
+      const ms = seed % 2 ? sim.between(310, 700) : sim.between(1000, 6000)
+      const release = a.holdVideo()
+      await stage.wait(ms)
+      check(ms < 1000 || goAt(stage, 2), 'ускорились не оба', stage)
+      release()
+      const took = await stage.need(() => goAt(stage, 1), 'осталась двойная скорость', 3000)
+      await stage.wait(4000)
+      check(goAt(stage, 1) && stage.together(), 'обычная скорость не удержалась', stage)
+      check(!b.video!.paused, 'второй встал', stage)
+      return { 'обычная у обоих через, мс': took, 'разошлись, с': stage.gap() }
+    },
+  },
+  {
+    name: 'медленный щелчок на паузе, плеер ускоряет вдвое',
+    seeds: 120,
+    limits: { 'обычная у обоих через, мс': { worst: 100 } },
+    async run(seed) {
+      const stage = await onAnime(seed, undefined, 200)
+      const { a, b, sim } = stage
+      await toAniboom(stage)
+      await stage.toggle(a)
+      await stage.need(() => stage.allPaused(), 'не встали')
+      await stage.wait(sim.between(500, 5000))
+      const release = a.holdVideo()
+      await stage.wait(sim.between(310, 1500))
+      release()
+      await stage.need(() => stage.allPaused(), 'пауза не вернулась', 3000)
+      // Быстрее человек на чужую паузу не отвечает.
+      await stage.wait(sim.between(500, 3000))
+      await stage.toggle(seed % 2 ? a : b)
+      const took = await stage.need(() => stage.together() && goAt(stage, 1), 'поехали не с обычной скоростью', 3000)
+      await stage.wait(4000)
+      check(goAt(stage, 1) && stage.together(), 'обычная скорость не удержалась', stage)
+      return { 'обычная у обоих через, мс': took }
+    },
+  },
+  {
+    name: 'отпустил кнопку ускорения, пока плеер грузился',
+    seeds: 60,
+    // Пока плеер держит ноль, какую скорость он вернёт, не знает никто.
+    limits: { 'обычная у обоих через, мс': { usual: 2500, worst: 4000 } },
+    async run(seed) {
+      const stage = await onAnime(seed, undefined, 200)
+      const { a } = stage
+      await toAniboom(stage)
+      // Вдвое быстрее эта сеть не успевает, и видео встаёт прямо под нажатой кнопкой.
+      Object.assign(a.taste.net, { speed: 1.3 })
+      a.seek(700)
+      await stage.wait(500)
+      await stage.need(() => stage.together(), 'не сошлись после перемотки')
+      await stage.wait(1500)
+      const release = a.holdVideo()
+      await stage.wait(400)
+      await stage.need(() => a.video!.playbackRate === 0, 'плеер так и не встал на загрузку', 30_000)
+      await stage.wait(stage.sim.between(0, 400))
+      release()
+      const took = await stage.need(() => goAt(stage, 1), 'осталась двойная скорость', 10_000)
+      Object.assign(a.taste.net, { speed: 8 })
+      await stage.wait(10_000)
+      check(goAt(stage, 1) && stage.together(), 'обычная скорость не удержалась', stage)
+      return { 'обычная у обоих через, мс': took }
+    },
+  },
+  {
+    name: 'плеер вернул скорость, а страница занята, и новость об этом опоздала',
+    seeds: 60,
+    limits: { 'обычная у обоих через, мс': { worst: 400 } },
+    async run(seed) {
+      const stage = await onAnime(seed, undefined, 200)
+      const { a, sim } = stage
+      await toAniboom(stage)
+      const release = a.holdVideo()
+      await stage.wait(sim.between(1000, 3000))
+      a.taste.busy = () => sim.between(60, 250)
+      release()
+      const took = await stage.need(() => goAt(stage, 1), 'осталась двойная скорость', 3000)
+      a.taste.busy = () => 0
+      await stage.wait(4000)
+      check(goAt(stage, 1) && stage.together(), 'обычная скорость не удержалась', stage)
+      return { 'обычная у обоих через, мс': took }
+    },
+  },
+  {
+    name: 'плеер ускорял и вернул нашу подстройку вместо обычной скорости',
+    seeds: 80,
+    limits: { 'скорость потом, %': { worst: 0.5 } },
+    async run(seed) {
+      const stage = await onAnime(seed, undefined, 200)
+      const { a, sim } = stage
+      // Картинка замерла на миг, и движок догоняет скоростью. Её плеер и запомнит как прежнюю.
+      a.video!.sleep(true)
+      await stage.wait(700)
+      a.video!.sleep(false)
+      await stage.need(() => Math.abs(a.video!.playbackRate - 1) > 0.01, 'движок не догоняет', 3000)
+      const release = a.holdVideo(true)
+      await stage.wait(seed % 2 ? sim.between(400, 1500) : sim.between(4000, 8000))
+      release()
+      await stage.wait(20_000)
+      check(stage.together(), 'разошлись', stage)
+      return { 'скорость потом, %': Math.max(...stage.tabs.map(tab => Math.abs(tab.video!.playbackRate - 1))) * 100 }
+    },
+  },
+  {
+    name: 'следующая серия внутри плеера не меняет скорость комнаты',
+    seeds: 60,
+    limits: { 'смен скорости придумано': { worst: 0 } },
+    async run(seed) {
+      const stage = await onAnime(seed, undefined, 200)
+      const { a, sim } = stage
+      await toAniboom(stage)
+      a.setSpeed(1.5)
+      await stage.need(() => goAt(stage, 1.5), 'скорость не дошла', 3000)
+      await stage.wait(3000)
+      const before = stage.count('speed')
+      for (const tab of stage.tabs) Object.assign(tab.taste.net, { delay: () => sim.between(200, 3000) })
+      a.animego.frame!.nextInside('2')
+      await stage.need(() => on(stage, '2'), 'следующая не пошла')
+      const invented = stage.count('speed') - before
+      await stage.wait(5000)
+      check(goAt(stage, 1.5) && stage.together(), 'скорость комнаты потерялась', stage)
+      return { 'смен скорости придумано': invented }
     },
   },
   {

@@ -156,7 +156,7 @@ For Firefox run `bun run build:firefox --keep-version`, then open `about:debuggi
 | --- | --- |
 | `bun run typecheck` | types of the extension, of the scripts and of the model |
 | `bun run check-bundle` | `dist/` is built from these very sources, byte for byte |
-| `bun run model` | about 12,000 simulated sessions in 151 scenarios |
+| `bun run model` | about 13,000 simulated sessions in 158 scenarios |
 | `bun run model '' 5` | the same scenarios with 5 % of the sessions, takes seconds |
 
 The model runs the real engine of the extension against the real code of the server. People, players, ads, bad networks, sleeping laptops and restarts are simulated, and after each session everybody has to be on the same second.
