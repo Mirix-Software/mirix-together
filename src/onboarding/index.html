@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="ru">
+<html>
 <head>
 <meta charset="utf-8">
-<title>Mirix Together — доступ к сайтам</title>
+<title>Mirix Together</title>
 <style>
   :root { color-scheme: dark; }
   body {
@@ -46,20 +46,13 @@
   <div class="card">
     <div class="head">
       <img id="logo" alt="">
-      <h1>Осталось разрешить доступ</h1>
+      <h1 id="title"></h1>
     </div>
-    <p>
-      Firefox не выдаёт расширениям доступ к сайтам при установке — его
-      подтверждает человек. Пока доступа нет, кнопка совместного просмотра
-      на странице не появится.
-    </p>
-    <button id="grant-kp" class="primary">Разрешить на Кинопоиске</button>
-    <button id="grant-all">Разрешить на всех сайтах (аниме, сериалы)</button>
-    <p class="why" style="margin-top:14px">
-      «Все сайты» нужны для площадок, где плеер лежит во вложенном фрейме
-      (animego, yummyanime и подобные): их адреса заранее не известны.
-    </p>
-    <div class="state" id="state">Проверяю текущий доступ…</div>
+    <p id="why"></p>
+    <button id="grant-kp" class="primary"></button>
+    <button id="grant-all"></button>
+    <p id="why-all" class="why" style="margin-top:14px"></p>
+    <div class="state" id="state"></div>
   </div>
   <script src="onboarding.js"></script>
 </body>
