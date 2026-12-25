@@ -65,7 +65,7 @@ export const PANEL_CSS = `
     touch-action: none;
     transition: opacity .18s ease, transform .18s ease;
   }
-  .pill:active img { scale: .88; transition: scale .09s ease-out; }
+  .pill:active .face { scale: .88; transition: scale .09s ease-out; }
   /* will-change только на время переноса: готовая картинка едет как есть, без
      перерисовки на каждый кадр. Панели его ставит panel-root.tsx. */
   .pill.dragging { cursor: grabbing; will-change: transform; }
@@ -76,7 +76,14 @@ export const PANEL_CSS = `
   .overlay.idle .pill, .overlay.idle .panel {
     opacity: 0; pointer-events: none;
   }
-  .pill img { width: 30px; height: 30px; border-radius: 9px; pointer-events: none; transition: scale ${PRESS}; }
+  /* Тёмный тон только под лицом: на светлом видео жёлтый глаз без него теряется, а край стекла остаётся прозрачным. */
+  .pill::before {
+    content: ''; position: absolute; inset: 0; border-radius: inherit;
+    background: radial-gradient(circle, rgba(52, 16, 90, .6) 42%, rgba(52, 16, 90, .18) 66%, transparent 72%);
+  }
+  .face { position: relative; width: 26px; height: 26px; fill: #fff; pointer-events: none; transition: scale ${PRESS}; }
+  .face .friend { fill: #ffc02e; transition: fill .35s ease, opacity .35s ease; }
+  .face.alone .friend { fill: #fff; opacity: .45; }
   .pill .dot {
     position: absolute; top: 3px; right: 3px; width: 10px; height: 10px;
     border-radius: 50%; background: #32d74b; display: none;
@@ -118,7 +125,7 @@ export const PANEL_CSS = `
   .panel:not(.open) .panel-body, .panel:not(.open) .dialog { transition: opacity 0s ${FLY}, visibility 0s ${FLY}; }
   .panel.warm .panel-body { opacity: .5; transition: none; }
   .head { display: flex; align-items: center; gap: 9px; height: 26px; }
-  .head img { width: 24px; height: 24px; border-radius: 7px; }
+  .head img { width: 24px; height: 24px; }
   .head b { font-size: 15px; font-weight: 600; letter-spacing: -.1px; }
   .ver { font-size: 10px; color: rgba(255, 255, 255, .52); padding-top: 3px; }
   .status { margin-left: auto; font-size: 12px; color: rgba(255, 255, 255, .74); white-space: nowrap; }
@@ -278,7 +285,7 @@ export const PANEL_CSS = `
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .panel.open, .panel-body, .pill, .pill img, button, .code { transition: opacity .15s ease; }
+    .panel.open, .panel-body, .pill, .face, button, .code { transition: opacity .15s ease; }
     .panel { transform: none; transition: opacity .15s ease, visibility 0s .15s; }
   }
 `;

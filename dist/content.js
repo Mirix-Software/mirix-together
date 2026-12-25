@@ -12687,7 +12687,7 @@ Error generating stack: ` + x.message + `
   var import_react12 = __toESM(require_react(), 1);
 
   // src/shared/build.ts
-  var BUILD_VERSION = "3.0.2";
+  var BUILD_VERSION = "3.1.0";
 
   // src/ui/components/confirm-dialog.tsx
   var import_react2 = __toESM(require_react(), 1);
@@ -13531,7 +13531,7 @@ Error generating stack: ` + x.message + `
     touch-action: none;
     transition: opacity .18s ease, transform .18s ease;
   }
-  .pill:active img { scale: .88; transition: scale .09s ease-out; }
+  .pill:active .face { scale: .88; transition: scale .09s ease-out; }
   /* will-change только на время переноса: готовая картинка едет как есть, без
      перерисовки на каждый кадр. Панели его ставит panel-root.tsx. */
   .pill.dragging { cursor: grabbing; will-change: transform; }
@@ -13542,7 +13542,14 @@ Error generating stack: ` + x.message + `
   .overlay.idle .pill, .overlay.idle .panel {
     opacity: 0; pointer-events: none;
   }
-  .pill img { width: 30px; height: 30px; border-radius: 9px; pointer-events: none; transition: scale ${PRESS}; }
+  /* Тёмный тон только под лицом: на светлом видео жёлтый глаз без него теряется, а край стекла остаётся прозрачным. */
+  .pill::before {
+    content: ''; position: absolute; inset: 0; border-radius: inherit;
+    background: radial-gradient(circle, rgba(52, 16, 90, .6) 42%, rgba(52, 16, 90, .18) 66%, transparent 72%);
+  }
+  .face { position: relative; width: 26px; height: 26px; fill: #fff; pointer-events: none; transition: scale ${PRESS}; }
+  .face .friend { fill: #ffc02e; transition: fill .35s ease, opacity .35s ease; }
+  .face.alone .friend { fill: #fff; opacity: .45; }
   .pill .dot {
     position: absolute; top: 3px; right: 3px; width: 10px; height: 10px;
     border-radius: 50%; background: #32d74b; display: none;
@@ -13584,7 +13591,7 @@ Error generating stack: ` + x.message + `
   .panel:not(.open) .panel-body, .panel:not(.open) .dialog { transition: opacity 0s ${FLY}, visibility 0s ${FLY}; }
   .panel.warm .panel-body { opacity: .5; transition: none; }
   .head { display: flex; align-items: center; gap: 9px; height: 26px; }
-  .head img { width: 24px; height: 24px; border-radius: 7px; }
+  .head img { width: 24px; height: 24px; }
   .head b { font-size: 15px; font-weight: 600; letter-spacing: -.1px; }
   .ver { font-size: 10px; color: rgba(255, 255, 255, .52); padding-top: 3px; }
   .status { margin-left: auto; font-size: 12px; color: rgba(255, 255, 255, .74); white-space: nowrap; }
@@ -13744,7 +13751,7 @@ Error generating stack: ` + x.message + `
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .panel.open, .panel-body, .pill, .pill img, button, .code { transition: opacity .15s ease; }
+    .panel.open, .panel-body, .pill, .face, button, .code { transition: opacity .15s ease; }
     .panel { transform: none; transition: opacity .15s ease, visibility 0s .15s; }
   }
 `;
@@ -14220,11 +14227,36 @@ Error generating stack: ` + x.message + `
     return { right, top: Math.min(view.height - pos.bottom + EDGE, limit) };
   }
 
-  // src/ui/components/pill.tsx
+  // src/ui/components/face.tsx
   var jsx_runtime12 = __toESM(require_jsx_runtime(), 1);
+  var ME = "M1 10.2A10.2 10.2 0 0 1 17.04 1.84L39.64 17.64A10.2 10.2 0 0 1 39.64 34.36L17.04 50.16A10.2 10.2 0 0 1 1 41.8Z";
+  var FRIEND = "M82.96 1.84A10.2 10.2 0 0 1 99 10.2L99 41.8A10.2 10.2 0 0 1 82.96 50.16L60.36 34.36A10.2 10.2 0 0 1 60.36 17.64Z";
+  var MOUTH = "M83.24 64C87.51 64 92.13 63.41 95.63 65.87C97.56 67.23 98.81 69.37 98.98 71.73C99.17 74.41 97.88 76.91 96.12 78.95C92.66 82.94 88.11 85.76 83.48 88.29C77.07 91.78 70.26 94.44 63.23 96.4C56.21 98.35 48.99 99.57 41.71 99.91C35.65 100.19 29.54 99.94 23.66 98.47C19.31 97.38 15.15 95.57 11.63 92.8C8.33 90.2 5.74 86.83 3.92 83.05C2.22 79.51 .69 75.76 1.04 71.86C1.25 69.46 2.47 67.26 4.43 65.87C7.93 63.41 12.55 64 16.83 64Z";
+  function Face({ alone }) {
+    return /* @__PURE__ */ jsx_runtime12.jsxs("svg", {
+      className: alone ? "face alone" : "face",
+      viewBox: "0 0 100 100",
+      "aria-hidden": "true",
+      children: [
+        /* @__PURE__ */ jsx_runtime12.jsx("path", {
+          d: ME
+        }),
+        /* @__PURE__ */ jsx_runtime12.jsx("path", {
+          className: "friend",
+          d: FRIEND
+        }),
+        /* @__PURE__ */ jsx_runtime12.jsx("path", {
+          d: MOUTH
+        })
+      ]
+    });
+  }
+
+  // src/ui/components/pill.tsx
+  var jsx_runtime13 = __toESM(require_jsx_runtime(), 1);
   var DRAG_THRESHOLD_PX = 4;
   function Pill({ ref, pos, onPos, onDragMove }) {
-    const { panel, logoUrl } = usePanel();
+    const { panel, sync } = usePanel();
     const [dragging, setDragging] = import_react8.useState(false);
     const posRef = import_react8.useRef(pos);
     posRef.current = pos;
@@ -14303,12 +14335,13 @@ Error generating stack: ` + x.message + `
       document.addEventListener("pointerup", onUp, { passive: true });
       document.addEventListener("pointercancel", onUp, { passive: true });
     };
+    const alone = panel.joined && !sync.view.people.some((person) => !person.me && person.online);
     const classes = ["pill", "glass"];
     if (panel.joined)
       classes.push("in-room");
     if (dragging)
       classes.push("dragging");
-    return /* @__PURE__ */ jsx_runtime12.jsxs("div", {
+    return /* @__PURE__ */ jsx_runtime13.jsxs("div", {
       ref,
       role: "button",
       tabIndex: 0,
@@ -14325,12 +14358,10 @@ Error generating stack: ` + x.message + `
         }
       },
       children: [
-        /* @__PURE__ */ jsx_runtime12.jsx("img", {
-          src: logoUrl,
-          alt: "",
-          draggable: false
+        /* @__PURE__ */ jsx_runtime13.jsx(Face, {
+          alone
         }),
-        /* @__PURE__ */ jsx_runtime12.jsx("span", {
+        /* @__PURE__ */ jsx_runtime13.jsx("span", {
           className: "dot"
         })
       ]
@@ -14655,7 +14686,7 @@ Error generating stack: ` + x.message + `
   }
 
   // src/ui/components/panel-root.tsx
-  var jsx_runtime13 = __toESM(require_jsx_runtime(), 1);
+  var jsx_runtime14 = __toESM(require_jsx_runtime(), 1);
   function PanelRoot() {
     const { tab, panel, logoUrl } = usePanel();
     useEngineUpdates(panel.store);
@@ -14735,56 +14766,56 @@ Error generating stack: ` + x.message + `
     }, [visible]);
     if (!visible)
       return null;
-    return /* @__PURE__ */ jsx_runtime13.jsxs("div", {
+    return /* @__PURE__ */ jsx_runtime14.jsxs("div", {
       ref: overlayRef,
       className: idle ? "overlay idle" : "overlay",
       children: [
-        /* @__PURE__ */ jsx_runtime13.jsx("style", {
+        /* @__PURE__ */ jsx_runtime14.jsx("style", {
           children: PANEL_CSS
         }),
-        /* @__PURE__ */ jsx_runtime13.jsx("svg", {
+        /* @__PURE__ */ jsx_runtime14.jsx("svg", {
           ref: lensesRef,
           className: "lenses",
           "aria-hidden": "true"
         }),
-        /* @__PURE__ */ jsx_runtime13.jsx(Pill, {
+        /* @__PURE__ */ jsx_runtime14.jsx(Pill, {
           ref: pillRef,
           pos,
           onPos: setPos,
           onDragMove
         }),
-        /* @__PURE__ */ jsx_runtime13.jsxs("div", {
+        /* @__PURE__ */ jsx_runtime14.jsxs("div", {
           ref: panelRef,
           className: panel.collapsed ? "panel glass" : "panel glass open",
           children: [
-            /* @__PURE__ */ jsx_runtime13.jsxs("div", {
+            /* @__PURE__ */ jsx_runtime14.jsxs("div", {
               className: panel.dialog === null ? "panel-body" : "panel-body asking",
               children: [
-                /* @__PURE__ */ jsx_runtime13.jsxs("div", {
+                /* @__PURE__ */ jsx_runtime14.jsxs("div", {
                   className: "head",
                   children: [
-                    /* @__PURE__ */ jsx_runtime13.jsx("img", {
+                    /* @__PURE__ */ jsx_runtime14.jsx("img", {
                       src: logoUrl,
                       alt: ""
                     }),
-                    /* @__PURE__ */ jsx_runtime13.jsx("b", {
+                    /* @__PURE__ */ jsx_runtime14.jsx("b", {
                       children: "Mirix Together"
                     }),
-                    /* @__PURE__ */ jsx_runtime13.jsx("span", {
+                    /* @__PURE__ */ jsx_runtime14.jsx("span", {
                       className: "ver",
                       children: BUILD_VERSION
                     }),
-                    /* @__PURE__ */ jsx_runtime13.jsx("span", {
+                    /* @__PURE__ */ jsx_runtime14.jsx("span", {
                       className: "status",
                       children: panel.statusText
                     })
                   ]
                 }),
-                /* @__PURE__ */ jsx_runtime13.jsx(Notices, {}),
-                panel.joined ? /* @__PURE__ */ jsx_runtime13.jsx(RoomView, {}) : /* @__PURE__ */ jsx_runtime13.jsx(JoinView, {})
+                /* @__PURE__ */ jsx_runtime14.jsx(Notices, {}),
+                panel.joined ? /* @__PURE__ */ jsx_runtime14.jsx(RoomView, {}) : /* @__PURE__ */ jsx_runtime14.jsx(JoinView, {})
               ]
             }),
-            /* @__PURE__ */ jsx_runtime13.jsx(ConfirmDialog, {})
+            /* @__PURE__ */ jsx_runtime14.jsx(ConfirmDialog, {})
           ]
         })
       ]
@@ -14850,7 +14881,7 @@ Error generating stack: ` + x.message + `
   }
 
   // src/ui/mount.tsx
-  var jsx_runtime14 = __toESM(require_jsx_runtime(), 1);
+  var jsx_runtime15 = __toESM(require_jsx_runtime(), 1);
   var TICK_MS2 = 250;
 
   class PanelController {
@@ -14902,9 +14933,9 @@ Error generating stack: ` + x.message + `
       this.#loadName();
       const deps = { ...parts, panel: this, logoUrl: chrome.runtime.getURL("icons/icon128.png") };
       this.#root = import_client.createRoot(shadow);
-      this.#root.render(/* @__PURE__ */ jsx_runtime14.jsx(PanelContext, {
+      this.#root.render(/* @__PURE__ */ jsx_runtime15.jsx(PanelContext, {
         value: deps,
-        children: /* @__PURE__ */ jsx_runtime14.jsx(PanelRoot, {})
+        children: /* @__PURE__ */ jsx_runtime15.jsx(PanelRoot, {})
       }));
     }
     mount() {

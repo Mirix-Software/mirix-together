@@ -33,6 +33,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { dropLensIfSlow } from '../glass/frames';
 import { clampPos, savePos, snapPos } from '../pill-place';
 import { usePanel } from '../context';
+import { Face } from './face';
 import { words } from '../../words';
 import type { PillPos } from '../pill-place';
 import type { ReactElement, RefObject } from 'react';
@@ -51,7 +52,7 @@ interface Props {
 }
 
 export function Pill({ ref, pos, onPos, onDragMove }: Props): ReactElement {
-  const { panel, logoUrl } = usePanel();
+  const { panel, sync } = usePanel();
   const [dragging, setDragging] = useState(false);
   // Ссылка нужна обработчикам мыши: они живут вне рендера и должны видеть
   // свежее значение, а не то, что было при подписке.
@@ -179,6 +180,7 @@ export function Pill({ ref, pos, onPos, onDragMove }: Props): ReactElement {
     document.addEventListener('pointercancel', onUp, { passive: true });
   };
 
+  const alone = panel.joined && !sync.view.people.some((person) => !person.me && person.online);
   const classes = ['pill', 'glass'];
   if (panel.joined) classes.push('in-room');
   if (dragging) classes.push('dragging');
@@ -201,7 +203,7 @@ export function Pill({ ref, pos, onPos, onDragMove }: Props): ReactElement {
         }
       }}
     >
-      <img src={logoUrl} alt="" draggable={false} />
+      <Face alone={alone} />
       <span className="dot" />
     </div>
   );
