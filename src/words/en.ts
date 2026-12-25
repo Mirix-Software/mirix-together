@@ -15,7 +15,7 @@ export const en: Words = {
     joining: 'joining…',
     online: 'in a room',
     lost: 'reconnecting…',
-    connecting: 'returning to the room…',
+    connecting: 'returning…',
     out: 'not in a room'
   },
 
@@ -68,6 +68,14 @@ export const en: Words = {
       play: 'watching',
       pause: 'paused'
     }
+  },
+
+  newYear: {
+    on: 'Turn on the New Year look',
+    off: 'Turn off the New Year look',
+    toss: 'Throw a snowball',
+    tossAt: (name) => `Throw a snowball at ${name}`,
+    hit: (name) => `Snowball from ${name}`
   },
 
   ask: {

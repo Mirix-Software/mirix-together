@@ -22,7 +22,7 @@
       joining: "joining…",
       online: "in a room",
       lost: "reconnecting…",
-      connecting: "returning to the room…",
+      connecting: "returning…",
       out: "not in a room"
     },
     enter: {
@@ -70,6 +70,13 @@
         play: "watching",
         pause: "paused"
       }
+    },
+    newYear: {
+      on: "Turn on the New Year look",
+      off: "Turn off the New Year look",
+      toss: "Throw a snowball",
+      tossAt: (name) => `Throw a snowball at ${name}`,
+      hit: (name) => `Snowball from ${name}`
     },
     ask: {
       title: "Please confirm",
@@ -153,7 +160,7 @@
       joining: "вхожу…",
       online: "в комнате",
       lost: "переподключение…",
-      connecting: "возвращаюсь в комнату…",
+      connecting: "возвращаюсь…",
       out: "не в комнате"
     },
     enter: {
@@ -201,6 +208,13 @@
         play: "смотрит",
         pause: "на паузе"
       }
+    },
+    newYear: {
+      on: "Включить новогодний вид",
+      off: "Выключить новогодний вид",
+      toss: "Бросить снежок",
+      tossAt: (name) => `Бросить снежок, ${name}`,
+      hit: (name) => `${name} кидает снежок`
     },
     ask: {
       title: "Предупреждение",

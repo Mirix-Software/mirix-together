@@ -55,6 +55,7 @@ It works on Kinopoisk, AnimeGO, YummyAnime and other sites with an ordinary HTML
 - **Chrome and Firefox in one room.** Friends do not need the same browser.
 - **No accounts.** Up to ten people in a room, a name and a code are enough.
 - **English and Russian.** The panel follows the languages of your browser.
+- **New Year look.** From December 15 to January 14 the panel wears snow, a garland lights a bulb for everyone who joins, and you can throw a snowball right into the screen of a friend. The snowflake in the header turns it all off.
 
 ## Where it works
 

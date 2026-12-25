@@ -65,6 +65,8 @@ export class Tab {
   private sharing: number | null = null
   /** Фильм показали, когда его секунды ещё не было видно, на заставке или во время рекламы. Номер того выбора. */
   private leading: number | null = null
+  /** Панель этой вкладки покажет снежок. */
+  private snow = false
 
   private sentStatus = { key: '', at: -Infinity }
   private sentView = { key: '', text: '', at: -Infinity }
@@ -151,6 +153,9 @@ export class Tab {
         return
       case 'jump':
         return this.member?.distrustClock()
+      case 'snow':
+        this.snow = message.on
+        return this.member?.showSnowballs(message.on)
       case 'ask':
         void this.answer(message.ask).then(answer => {
           this.crew.tell(script, { k: 'answer', id: message.id, answer })
@@ -238,7 +243,9 @@ export class Tab {
         if (this.member!.view()!.film === null) this.sharing ??= this.now()
       },
       out: why => this.exit(why),
+      hit: from => this.crew.top && this.crew.tell(this.crew.top, { k: 'snowball', from }),
     })
+    this.member.showSnowballs(this.snow)
     this.chooser = this.newChooser()
     this.tellState()
   }
@@ -415,6 +422,8 @@ export class Tab {
         return this.may(member, () => member!.rename(ask.name))
       case 'kick':
         return this.may(room?.people.some(person => person.id === ask.id), () => member!.kick(ask.id))
+      case 'snowball':
+        return this.may(room?.people.some(person => person.id === ask.id && person.snow), () => member!.throwSnowball(ask.id))
       case 'share':
         return this.may(room && this.film && !this.isOurFilm(room), () => this.share(this.parts.host.now()))
       case 'acceptOffer':

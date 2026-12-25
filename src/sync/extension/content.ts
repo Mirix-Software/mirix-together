@@ -120,6 +120,7 @@ class Script {
     this.answered = false
     this.told = { film: '', menu: '' }
     this.send({ k: 'hello', top: this.page !== undefined, menu: this.parts.menu !== undefined })
+    this.desk?.tellSnow()
     if (!this.attending) return
     this.tellFilm()
     this.tellMenu()
@@ -160,6 +161,8 @@ class Script {
         return this.desk?.show(message.view)
       case 'answer':
         return this.desk?.hear(message.id, message.answer)
+      case 'snowball':
+        return this.desk?.hit(message.from)
     }
   }
 

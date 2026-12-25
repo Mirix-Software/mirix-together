@@ -38,6 +38,10 @@ export interface PanelActions {
   readonly summoned: boolean;
   // Выключена ли накладка на этом сайте. null, пока настройку не прочитали.
   readonly muted: boolean | null;
+  // Новогодний вид, включён или нет. null, когда не праздники.
+  readonly festive: boolean | null;
+  // В кого только что бросили снежок. null, когда новый уже готов.
+  readonly target: string | null;
   readonly name: string;
   // Секунды идущего видео между снимками движка.
   sinceView(): number;
@@ -55,6 +59,8 @@ export interface PanelActions {
   // Своё имя в комнате. Ответ приходит вместе с новым снимком.
   rename(name: string): Promise<unknown>;
   kick(id: string): void;
+  setFestive(on: boolean): void;
+  throwSnowball(id: string): void;
   share(): void;
   acceptOffer(): void;
   declineOffer(): void;

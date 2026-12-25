@@ -587,7 +587,8 @@ var LIMITS = {
   positionSeconds: 86400,
   speedMin: 0.25,
   speedMax: 4,
-  actAgeMs: 60000
+  actAgeMs: 60000,
+  snowballGapMs: 1500
 };
 
 // src/sync/shared/room.ts
@@ -901,6 +902,8 @@ class Member {
   sent = 0;
   flushedAt = -Infinity;
   flushing = () => {};
+  snow = false;
+  snowKnown = false;
   constructor(host, open, place, on) {
     this.host = host;
     this.place = place;
@@ -965,6 +968,14 @@ class Member {
   kick(id) {
     this.link.send({ t: "kick", id });
   }
+  showSnowballs(on) {
+    this.snow = on;
+    this.tellSnow();
+  }
+  throwSnowball(to) {
+    if (this.snowKnown)
+      this.link.send({ t: "snowball", to });
+  }
   leave() {
     this.link.send({ t: "leave" });
     this.stop();
@@ -1008,6 +1019,8 @@ class Member {
         break;
       case "pong":
         break;
+      case "snowball":
+        return this.on.hit(this.room?.people.find((one) => one.id === message.from)?.name ?? "");
       case "bye":
         if (message.why === "busy" && this.place.room.do === "return")
           return;
@@ -1016,7 +1029,7 @@ class Member {
     }
     this.on.change();
   }
-  enter({ code, me, room, seen }) {
+  enter({ code, me, room, seen, snow = false }) {
     const { place } = this;
     place.room = { do: "return", code };
     const now = this.host.now();
@@ -1028,7 +1041,14 @@ class Member {
     this.flushedAt = -Infinity;
     this.take(room, seen);
     this.flush();
+    this.snowKnown = snow;
+    if (this.snow !== (room.people.find((one) => one.id === me)?.snow ?? false))
+      this.tellSnow();
     this.on.entered();
+  }
+  tellSnow() {
+    if (this.online && this.snowKnown)
+      this.link.send({ t: "snow", on: this.snow });
   }
   take(room, seen) {
     this.place.pending = this.place.pending.filter((act) => act.n > seen);
@@ -1077,11 +1097,11 @@ function panelView(facts) {
     gone
   };
 }
-function people({ room, me, name, people, mode, report, ping, now }) {
+function people({ link, room, me, name, people, mode, report, ping, now }) {
   return (room?.people ?? []).map((person) => {
     if (person.id === me) {
       const position = report?.position ?? null;
-      return { ...person, name, me: true, mode, position: position && round(position, 10), ping };
+      return { ...person, name, me: true, mode, position: position && round(position, 10), ping, snow: false };
     }
     const told = people.get(person.id);
     const position = told?.position ?? null;
@@ -1091,7 +1111,8 @@ function people({ room, me, name, people, mode, report, ping, now }) {
       me: false,
       mode: told?.mode ?? null,
       position: position === null ? null : round(position + passed * (room?.speed ?? 1), 10),
-      ping: told?.ping ?? null
+      ping: told?.ping ?? null,
+      snow: link === "online" && person.online && person.snow === true
     };
   });
 }
@@ -1141,6 +1162,7 @@ class Tab {
   joining = null;
   sharing = null;
   leading = null;
+  snow = false;
   sentStatus = { key: "", at: -Infinity };
   sentView = { key: "", text: "", at: -Infinity };
   saved = { key: "", at: -Infinity };
@@ -1225,6 +1247,9 @@ class Tab {
         return;
       case "jump":
         return this.member?.distrustClock();
+      case "snow":
+        this.snow = message.on;
+        return this.member?.showSnowballs(message.on);
       case "ask":
         this.answer(message.ask).then((answer) => {
           this.crew.tell(script, { k: "answer", id: message.id, answer });
@@ -1308,8 +1333,10 @@ class Tab {
         if (this.member.view().film === null)
           this.sharing ??= this.now();
       },
-      out: (why) => this.exit(why)
+      out: (why) => this.exit(why),
+      hit: (from) => this.crew.top && this.crew.tell(this.crew.top, { k: "snowball", from })
     });
+    this.member.showSnowballs(this.snow);
     this.chooser = this.newChooser();
     this.tellState();
   }
@@ -1490,6 +1517,8 @@ class Tab {
         return this.may(member, () => member.rename(ask.name));
       case "kick":
         return this.may(room?.people.some((person) => person.id === ask.id), () => member.kick(ask.id));
+      case "snowball":
+        return this.may(room?.people.some((person) => person.id === ask.id && person.snow), () => member.throwSnowball(ask.id));
       case "share":
         return this.may(room && this.film && !this.isOurFilm(room), () => this.share(this.parts.host.now()));
       case "acceptOffer":
@@ -1698,7 +1727,7 @@ var en = {
     joining: "joining…",
     online: "in a room",
     lost: "reconnecting…",
-    connecting: "returning to the room…",
+    connecting: "returning…",
     out: "not in a room"
   },
   enter: {
@@ -1746,6 +1775,13 @@ var en = {
       play: "watching",
       pause: "paused"
     }
+  },
+  newYear: {
+    on: "Turn on the New Year look",
+    off: "Turn off the New Year look",
+    toss: "Throw a snowball",
+    tossAt: (name) => `Throw a snowball at ${name}`,
+    hit: (name) => `Snowball from ${name}`
   },
   ask: {
     title: "Please confirm",
@@ -1829,7 +1865,7 @@ var ru = {
     joining: "вхожу…",
     online: "в комнате",
     lost: "переподключение…",
-    connecting: "возвращаюсь в комнату…",
+    connecting: "возвращаюсь…",
     out: "не в комнате"
   },
   enter: {
@@ -1877,6 +1913,13 @@ var ru = {
       play: "смотрит",
       pause: "на паузе"
     }
+  },
+  newYear: {
+    on: "Включить новогодний вид",
+    off: "Выключить новогодний вид",
+    toss: "Бросить снежок",
+    tossAt: (name) => `Бросить снежок, ${name}`,
+    hit: (name) => `${name} кидает снежок`
   },
   ask: {
     title: "Предупреждение",

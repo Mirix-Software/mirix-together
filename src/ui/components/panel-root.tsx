@@ -16,6 +16,9 @@ import { RoomView } from './room-view';
 import { usePanel } from '../context';
 import { useEngineUpdates } from '../store';
 import { useIdleHide } from '../use-idle-hide';
+import { Garland, PanelSnow, Snowfall } from '../new-year/decor';
+import { NEW_YEAR_CSS } from '../new-year/styles';
+import { FestiveToggle } from '../new-year/toggle';
 import { LARGE, SMALL } from '../glass/numbers';
 import { useGlass } from '../glass/use-glass';
 import { applyPanelBox, clampPos, DEFAULT_POS, loadPos, panelShift } from '../pill-place';
@@ -130,12 +133,17 @@ export function PanelRoot(): ReactElement | null {
 
   if (!visible) return null;
 
+  const classes = ['overlay'];
+  if (idle) classes.push('idle');
+  if (panel.festive) classes.push('festive');
+
   return (
     <div
       ref={overlayRef}
-      className={idle ? 'overlay idle' : 'overlay'}
+      className={classes.join(' ')}
     >
       <style>{PANEL_CSS}</style>
+      {panel.festive === null ? null : <style>{NEW_YEAR_CSS}</style>}
       <svg ref={lensesRef} className="lenses" aria-hidden="true" />
       <Pill ref={pillRef} pos={pos} onPos={setPos} onDragMove={onDragMove} />
       {/* style здесь нет намеренно: край панели пишет layout-эффект выше, и
@@ -144,15 +152,20 @@ export function PanelRoot(): ReactElement | null {
         ref={panelRef}
         className={panel.collapsed ? 'panel glass' : 'panel glass open'}
       >
+        {panel.festive ? <><Snowfall /><PanelSnow /></> : null}
         <div className={panel.dialog === null ? 'panel-body' : 'panel-body asking'}>
+          {panel.festive ? <Garland /> : null}
           <div className="head">
             <img src={logoUrl} alt="" />
             {/* Версия рядом с названием: «обновил расширение» и «в браузере
                 работает новый код» — разные вещи, и проверять это должно быть
                 видно не выходя из панели. */}
-            <b>Mirix Together</b>
-            <span className="ver">{BUILD_VERSION}</span>
+            <span className="title">
+              <b>Mirix Together</b>
+              <span className="ver">{BUILD_VERSION}</span>
+            </span>
             <span className="status">{panel.statusText}</span>
+            <FestiveToggle />
           </div>
           <Notices />
           {panel.joined ? <RoomView /> : <JoinView />}

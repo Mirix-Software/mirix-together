@@ -1,6 +1,6 @@
 {
   "name": "mirix-together",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "description": "Watch party extension for Chrome and Firefox. Watch anime, movies and series together in sync on Kinopoisk, anime sites and other sites with video.",
   "keywords": ["watch-party", "watch-together", "anime", "kinopoisk", "video-sync", "browser-extension", "chrome-extension", "firefox-addon"],
   "homepage": "https://github.com/Mirix-Software/mirix-together#readme",
@@ -27,7 +27,7 @@
     "@types/chrome": "^0.1.31",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
-    "mirix-together-server": "github:Mirix-Software/mirix-together-server#v3.0.0",
+    "mirix-together-server": "github:Mirix-Software/mirix-together-server#v3.0.1",
     "typescript": "^5.9.3"
   }
 }
