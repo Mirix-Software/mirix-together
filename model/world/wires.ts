@@ -81,6 +81,8 @@ export class Server {
   heard = 0
   /** Все их нажатия по порядку. */
   readonly acts: Deed[] = []
+  /** Сервер до 3.0.1 о снежках не знает и закрывает соединение, услышав о них. */
+  knowsSnow = true
   private started = 0
   private readonly sockets = new Set<FakeSocket>()
 
@@ -163,7 +165,8 @@ class FakeSocket implements SocketLike {
       if (this.readyState !== 1) return
       this.server.heard++
       this.lastWords = text.slice(0, 300)
-      const { deed } = JSON.parse(text)
+      const { t, deed } = JSON.parse(text)
+      if (!this.server.knowsSnow && (t === 'snow' || t === 'snowball')) throw new Error(`старый сервер получил ${text}`)
       if (deed) this.server.acts.push(deed)
       this.guest!.hear(text)
     })
@@ -187,7 +190,8 @@ class FakeSocket implements SocketLike {
     // Свой же клиент никогда не должен выглядеть хулиганом.
     if (message.t === 'bye' && message.why === 'rude') throw new Error(`сервер принял движок за хулигана после ${this.lastWords}, зерно ${this.sim.seed}, время ${this.sim.now}`)
     this.downAt = Math.max(this.downAt, this.sim.now + this.travel(this.sim.now))
-    this.sim.after(this.downAt - this.sim.now, () => this.fire('message', { data: text }))
+    if (!this.server.knowsSnow) delete message.snow
+    this.sim.after(this.downAt - this.sim.now, () => this.fire('message', { data: JSON.stringify(message) }))
   }
 
   /** Время в пути. Попало в обрыв - ждёт его конца и повторной отправки. */

@@ -52,6 +52,11 @@ export class Stage {
   async gather(url: string): Promise<void> {
     for (const tab of this.tabs) tab.open(url)
     await this.wait(1500)
+    await this.enter()
+  }
+
+  /** Первый создал комнату, остальные вошли. */
+  async enter(): Promise<void> {
     // Кнопки панели тоже на странице, так что разрешение на звук после входа есть у всех.
     for (const tab of this.tabs) tab.activated = true
     void this.a.site!.panel.create(this.a.name)
