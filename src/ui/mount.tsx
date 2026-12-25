@@ -14,6 +14,9 @@ import { loadMuted, saveMuted, siteLabel } from './site-mute';
 import { dropLensIfSlowAtRest } from './glass/frames';
 import { warmUp } from './glass/warm';
 import { FULL } from './styles';
+import { isSeason, loadFestive, saveFestive } from './new-year/season';
+import { FORMING_MS } from './new-year/shapes';
+import { splash } from './new-year/splash';
 import { LANG } from '../shared/lang';
 import { words } from '../words';
 import type { ConfirmRequest, OwnPlayer, PanelActions, PanelDeps, Question } from './context';
@@ -38,6 +41,8 @@ export class PanelController implements PanelActions {
   // До чтения настройки накладка не рисуется вовсе: иначе на выключенном сайте кнопка успевала бы
   // мигнуть и пропасть.
   muted: boolean | null = null;
+  festive: boolean | null = null;
+  target: string | null = null;
   dialog: ConfirmRequest | null = null;
   name = words.guest;
   readonly store = new PanelStore();
@@ -83,6 +88,10 @@ export class PanelController implements PanelActions {
       if (!muted) requestIdleCallback(() => warmUp(shadow), { timeout: 1500 });
     });
     void this.#loadName();
+    if (isSeason()) void loadFestive().then((on) => this.#dress(on));
+    this.#stops.push(parts.sync.onSnowball((from) => {
+      if (this.festive) splash(from);
+    }));
 
     const deps: PanelDeps = { ...parts, panel: this, logoUrl: chrome.runtime.getURL('icons/icon128.png') };
     this.#root = createRoot(shadow);
@@ -187,6 +196,18 @@ export class PanelController implements PanelActions {
     this.#ask(this.#parts.sync.kick(id));
   }
 
+  // Не долетел так не долетел, отказом человека не беспокоим.
+  throwSnowball(id: string): void {
+    if (this.target !== null) return;
+    this.target = id;
+    setTimeout(() => {
+      this.target = null;
+      this.render();
+    }, FORMING_MS);
+    void this.#parts.sync.throwSnowball(id);
+    this.render();
+  }
+
   share(): void {
     this.#ask(this.#parts.sync.share());
   }
@@ -257,6 +278,11 @@ export class PanelController implements PanelActions {
     this.render();
   }
 
+  setFestive(on: boolean): void {
+    saveFestive(on);
+    this.#dress(on);
+  }
+
   onActivity(fn: () => void): () => void {
     this.#activityListeners.add(fn);
     return () => {
@@ -275,6 +301,13 @@ export class PanelController implements PanelActions {
   }
 
   // ---------- внутреннее ----------
+
+  #dress(on: boolean): void {
+    this.festive = on;
+    // Кто выключил праздник, в того и снежки не летят.
+    this.#parts.sync.showSnowballs(on);
+    this.render();
+  }
 
   #onView(): void {
     this.#viewAt = performance.now();

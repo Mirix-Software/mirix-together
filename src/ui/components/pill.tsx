@@ -34,6 +34,7 @@ import { dropLensIfSlow } from '../glass/frames';
 import { clampPos, savePos, snapPos } from '../pill-place';
 import { usePanel } from '../context';
 import { Face } from './face';
+import { PillSnow } from '../new-year/decor';
 import { words } from '../../words';
 import type { PillPos } from '../pill-place';
 import type { ReactElement, RefObject } from 'react';
@@ -204,6 +205,7 @@ export function Pill({ ref, pos, onPos, onDragMove }: Props): ReactElement {
       }}
     >
       <Face alone={alone} />
+      {panel.festive ? <PillSnow /> : null}
       <span className="dot" />
     </div>
   );

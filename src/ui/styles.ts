@@ -126,9 +126,11 @@ export const PANEL_CSS = `
   .panel.warm .panel-body { opacity: .5; transition: none; }
   .head { display: flex; align-items: center; gap: 9px; height: 26px; }
   .head img { width: 24px; height: 24px; }
-  .head b { font-size: 15px; font-weight: 600; letter-spacing: -.1px; }
+  .head b { font-size: 15px; font-weight: 600; letter-spacing: -.1px; white-space: nowrap; }
+  /* Рядом с длинным состоянием версии места нет, тогда она уходит на вторую строку, а та не видна. */
+  .title { flex: 1; display: flex; flex-wrap: wrap; column-gap: 9px; height: 26px; line-height: 26px; overflow: hidden; }
   .ver { font-size: 10px; color: rgba(255, 255, 255, .52); padding-top: 3px; }
-  .status { margin-left: auto; font-size: 12px; color: rgba(255, 255, 255, .74); white-space: nowrap; }
+  .status { font-size: 12px; color: rgba(255, 255, 255, .74); white-space: nowrap; }
   .view { display: flex; flex-direction: column; gap: 12px; }
   .code, .list, .prompt, .note { background: rgba(255, 255, 255, .11); border-radius: 16px; }
   input {

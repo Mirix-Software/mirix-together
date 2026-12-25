@@ -6,6 +6,7 @@ import { fmtTime } from '../../content/labels';
 import { usePanel } from '../context';
 import { words } from '../../words';
 import { OwnName } from './own-name';
+import { Snowball } from '../new-year/snowball';
 import type { PanelPerson } from '../../sync/extension/panel';
 import type { ReactElement } from 'react';
 
@@ -92,6 +93,8 @@ export function PresenceRow({ person }: Props): ReactElement {
           </svg>
         </button>
       )}
+      {/* Крайний справа, чтобы крестик, появляясь, не сдвигал его из-под мыши. */}
+      {panel.festive && person.snow ? <Snowball person={person} /> : null}
     </div>
   );
 }
