@@ -12,6 +12,7 @@
 <p align="center">
   <a href="https://chromewebstore.google.com/detail/njhpmakeekhpmkfidipcoapgofhbjpod"><strong>Установить в Chrome</strong></a> ·
   <a href="https://addons.mozilla.org/firefox/addon/mirix-together/"><strong>Установить в Firefox</strong></a> ·
+  <a href="https://mirix.tv/together/">Сайт</a> ·
   <a href="#как-смотреть-вместе">Как смотреть вместе</a> ·
   <a href="#где-работает">Где работает</a> ·
   <a href="#вопросы-и-ответы">Вопросы и ответы</a> ·
