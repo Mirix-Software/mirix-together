@@ -38,6 +38,8 @@ export interface MemberEvents {
   change(): void
   entered(): void
   out(why: ByeReason): void
+  /** Прилетел снежок. from - имя того, кто бросил. */
+  hit(from: string): void
 }
 
 export class Member {
@@ -55,6 +57,10 @@ export class Member {
   private sent = 0
   private flushedAt = -Infinity
   private flushing: Stop = () => {}
+  /** Покажет ли эта вкладка снежок. */
+  private snow = false
+  /** Знает ли о снежках сервер. Старый, услышав о них, закроет соединение. */
+  private snowKnown = false
 
   constructor(
     private readonly host: Host,
@@ -141,6 +147,15 @@ export class Member {
     this.link.send({ t: 'kick', id })
   }
 
+  showSnowballs(on: boolean): void {
+    this.snow = on
+    this.tellSnow()
+  }
+
+  throwSnowball(to: string): void {
+    if (this.snowKnown) this.link.send({ t: 'snowball', to })
+  }
+
   leave(): void {
     this.link.send({ t: 'leave' })
     this.stop()
@@ -190,6 +205,8 @@ export class Member {
         break
       case 'pong':
         break
+      case 'snowball':
+        return this.on.hit(this.room?.people.find(one => one.id === message.from)?.name ?? '')
       case 'bye':
         // Место у нас уже было, а сервер сейчас не принимает. Соединение он закроет, придём снова.
         if (message.why === 'busy' && this.place.room.do === 'return') return
@@ -199,7 +216,7 @@ export class Member {
     this.on.change()
   }
 
-  private enter({ code, me, room, seen }: Extract<ServerMessage, { t: 'welcome' }>): void {
+  private enter({ code, me, room, seen, snow = false }: Extract<ServerMessage, { t: 'welcome' }>): void {
     const { place } = this
     place.room = { do: 'return', code }
     // Старое нажатие сервер не примет, а у нас оно висело бы вечно.
@@ -212,7 +229,14 @@ export class Member {
     this.flushedAt = -Infinity
     this.take(room, seen)
     this.flush()
+    this.snowKnown = snow
+    // Что мы говорили до обрыва, сервер помнит.
+    if (this.snow !== (room.people.find(one => one.id === me)?.snow ?? false)) this.tellSnow()
     this.on.entered()
+  }
+
+  private tellSnow(): void {
+    if (this.online && this.snowKnown) this.link.send({ t: 'snow', on: this.snow })
   }
 
   private take(room: RoomState, seen: number): void {

@@ -15,7 +15,10 @@ export class Desk implements Panel {
   view = UNKNOWN
   private readonly listeners = new Set<(view: PanelView) => void>()
   private readonly waiting = new Map<number, (answer: Answer) => void>()
+  private readonly targets = new Set<(from: string) => void>()
   private asks = 0
+  /** Покажет ли панель снежок. null - она ещё не сказала. */
+  private snow: boolean | null = null
 
   constructor(
     private readonly host: Host,
@@ -51,6 +54,26 @@ export class Desk implements Panel {
   share = (): Promise<Answer> => this.ask({ do: 'share' })
   acceptOffer = (): Promise<Answer> => this.ask({ do: 'acceptOffer' })
   declineOffer = (): Promise<Answer> => this.ask({ do: 'declineOffer' })
+  throwSnowball = (id: string): Promise<Answer> => this.ask({ do: 'snowball', id })
+
+  showSnowballs(on: boolean): void {
+    this.snow = on
+    this.tellSnow()
+  }
+
+  /** Новый канал ведёт в worker, который о панели ничего не знает. */
+  tellSnow(): void {
+    if (this.snow !== null) this.send({ k: 'snow', on: this.snow })
+  }
+
+  onSnowball(listener: (from: string) => void): Stop {
+    this.targets.add(listener)
+    return () => this.targets.delete(listener)
+  }
+
+  hit(from: string): void {
+    for (const listener of this.targets) listener(from)
+  }
 
   show(view: PanelView): void {
     this.view = view

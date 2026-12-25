@@ -27,6 +27,13 @@ export interface Panel {
   acceptOffer(): Promise<Answer>
   /** Отказаться. Предложение вернётся, только если комната перейдёт на другой фильм. */
   declineOffer(): Promise<Answer>
+
+  /** Бросить снежок в участника, у которого есть snow. Чаще раза в полторы секунды он не долетит. */
+  throwSnowball(id: string): Promise<Answer>
+  /** Покажет ли панель прилетевший снежок. Пока она этого не сказала, в человека не бросают. */
+  showSnowballs(on: boolean): void
+  /** В человека попали снежком. from - имя того, кто бросил. */
+  onSnowball(listener: (from: string) => void): Stop
 }
 
 /** Ответ приходит всегда, не позже десяти секунд. */
@@ -101,4 +108,6 @@ export interface PanelPerson {
   position: number | null
   /** Круг участника до сервера, мс. null, если он без связи. */
   ping: number | null
+  /** Можно бросить в него снежок. */
+  snow: boolean
 }

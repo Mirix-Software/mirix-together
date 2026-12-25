@@ -18,13 +18,15 @@ export type FromContent =
   /** Часы машины прыгнули. */
   | { k: 'jump' }
   | { k: 'ask'; id: number; ask: PanelAsk }
+  /** Покажет ли панель этой страницы снежок. */
+  | { k: 'snow'; on: boolean }
   | { k: 'log'; what: string; why: Why }
 
 export type PanelAsk =
   | { do: 'create'; name: string }
   | { do: 'join'; code: string; name: string }
   | { do: 'rename'; name: string }
-  | { do: 'kick'; id: string }
+  | { do: 'kick' | 'snowball'; id: string }
   | { do: 'leave' | 'share' | 'acceptOffer' | 'declineOffer' }
 
 export interface PlayerReport {
@@ -64,6 +66,8 @@ export type ToContent =
   | { k: 'open'; url: string }
   | { k: 'view'; view: PanelView }
   | { k: 'answer'; id: number; answer: Answer }
+  /** В человека попал снежок. from - имя того, кто бросил. */
+  | { k: 'snowball'; from: string }
 
 export interface Order {
   /** Комната с учётом всего, что люди этой вкладки уже нажали. null - её ещё нет. */

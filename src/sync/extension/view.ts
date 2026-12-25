@@ -46,11 +46,11 @@ export function panelView(facts: ViewFacts): PanelView {
   }
 }
 
-function people({ room, me, name, people, mode, report, ping, now }: ViewFacts): PanelPerson[] {
+function people({ link, room, me, name, people, mode, report, ping, now }: ViewFacts): PanelPerson[] {
   return (room?.people ?? []).map(person => {
     if (person.id === me) {
       const position = report?.position ?? null
-      return { ...person, name, me: true, mode, position: position && round(position, 10), ping }
+      return { ...person, name, me: true, mode, position: position && round(position, 10), ping, snow: false }
     }
     const told = people.get(person.id)
     const position = told?.position ?? null
@@ -61,6 +61,7 @@ function people({ room, me, name, people, mode, report, ping, now }: ViewFacts):
       mode: told?.mode ?? null,
       position: position === null ? null : round(position + passed * (room?.speed ?? 1), 10),
       ping: told?.ping ?? null,
+      snow: link === 'online' && person.online && person.snow === true,
     }
   })
 }
