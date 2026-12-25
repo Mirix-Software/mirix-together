@@ -15,6 +15,7 @@ The extension keeps video playback in sync between people in one room. It does n
 - the name you entered in the panel, so that you do not have to type it again
 - the list of sites where you hid the panel
 - the place of the extension button, separately for each site
+- whether you want the New Year look
 
 Until the browser is closed its memory also holds the room code, a random key of your seat and the last state of the room. Thanks to that a page reload does not throw you out of the room.
 
@@ -27,8 +28,9 @@ Until the browser is closed its memory also holds the room code, a random key of
 - your actions with the player, that is pause, play, seeking and speed
 - the playback position, the length of the video and the state of the player, including the fact that an ad is playing
 - the delay of your connection to the server
+- during the New Year holidays, a mark that your panel shows snowballs, and at whom you throw yours
 
-People in your room see your name, the shared video, your position, the state of your player and the delay of your connection.
+People in your room see your name, the shared video, your position, the state of your player and the delay of your connection. The person you throw a snowball at sees that it was you.
 
 Nothing else. The extension does not read or send the content of the video, the sound, the picture on the screen, cookies, passwords or the data of your accounts.
 
