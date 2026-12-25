@@ -11237,7 +11237,8 @@ Error generating stack: ` + x.message + `
     positionSeconds: 86400,
     speedMin: 0.25,
     speedMax: 4,
-    actAgeMs: 60000
+    actAgeMs: 60000,
+    snowballGapMs: 1500
   };
   var INVISIBLE = /[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu;
   function cleanName(name) {
@@ -11267,7 +11268,9 @@ Error generating stack: ` + x.message + `
     view = UNKNOWN;
     listeners = new Set;
     waiting = new Map;
+    targets = new Set;
     asks = 0;
+    snow = null;
     constructor(host, send) {
       this.host = host;
       this.send = send;
@@ -11298,6 +11301,23 @@ Error generating stack: ` + x.message + `
     share = () => this.ask({ do: "share" });
     acceptOffer = () => this.ask({ do: "acceptOffer" });
     declineOffer = () => this.ask({ do: "declineOffer" });
+    throwSnowball = (id) => this.ask({ do: "snowball", id });
+    showSnowballs(on) {
+      this.snow = on;
+      this.tellSnow();
+    }
+    tellSnow() {
+      if (this.snow !== null)
+        this.send({ k: "snow", on: this.snow });
+    }
+    onSnowball(listener) {
+      this.targets.add(listener);
+      return () => this.targets.delete(listener);
+    }
+    hit(from) {
+      for (const listener of this.targets)
+        listener(from);
+    }
     show(view) {
       this.view = view;
       for (const listener of this.listeners)
@@ -12571,6 +12591,7 @@ Error generating stack: ` + x.message + `
       this.answered = false;
       this.told = { film: "", menu: "" };
       this.send({ k: "hello", top: this.page !== undefined, menu: this.parts.menu !== undefined });
+      this.desk?.tellSnow();
       if (!this.attending)
         return;
       this.tellFilm();
@@ -12614,6 +12635,8 @@ Error generating stack: ` + x.message + `
           return this.desk?.show(message.view);
         case "answer":
           return this.desk?.hear(message.id, message.answer);
+        case "snowball":
+          return this.desk?.hit(message.from);
       }
     }
     attend() {
@@ -12684,10 +12707,10 @@ Error generating stack: ` + x.message + `
   var import_client = __toESM(require_client(), 1);
 
   // src/ui/components/panel-root.tsx
-  var import_react12 = __toESM(require_react(), 1);
+  var import_react14 = __toESM(require_react(), 1);
 
   // src/shared/build.ts
-  var BUILD_VERSION = "3.1.0";
+  var BUILD_VERSION = "3.1.1";
 
   // src/ui/components/confirm-dialog.tsx
   var import_react2 = __toESM(require_react(), 1);
@@ -12719,7 +12742,7 @@ Error generating stack: ` + x.message + `
       joining: "joining…",
       online: "in a room",
       lost: "reconnecting…",
-      connecting: "returning to the room…",
+      connecting: "returning…",
       out: "not in a room"
     },
     enter: {
@@ -12767,6 +12790,13 @@ Error generating stack: ` + x.message + `
         play: "watching",
         pause: "paused"
       }
+    },
+    newYear: {
+      on: "Turn on the New Year look",
+      off: "Turn off the New Year look",
+      toss: "Throw a snowball",
+      tossAt: (name) => `Throw a snowball at ${name}`,
+      hit: (name) => `Snowball from ${name}`
     },
     ask: {
       title: "Please confirm",
@@ -12850,7 +12880,7 @@ Error generating stack: ` + x.message + `
       joining: "вхожу…",
       online: "в комнате",
       lost: "переподключение…",
-      connecting: "возвращаюсь в комнату…",
+      connecting: "возвращаюсь…",
       out: "не в комнате"
     },
     enter: {
@@ -12898,6 +12928,13 @@ Error generating stack: ` + x.message + `
         play: "смотрит",
         pause: "на паузе"
       }
+    },
+    newYear: {
+      on: "Включить новогодний вид",
+      off: "Выключить новогодний вид",
+      toss: "Бросить снежок",
+      tossAt: (name) => `Бросить снежок, ${name}`,
+      hit: (name) => `${name} кидает снежок`
     },
     ask: {
       title: "Предупреждение",
@@ -13197,13 +13234,13 @@ Error generating stack: ` + x.message + `
   }
 
   // src/ui/components/notices.tsx
-  var import_react7 = __toESM(require_react(), 1);
+  var import_react8 = __toESM(require_react(), 1);
 
   // src/ui/components/room-view.tsx
-  var import_react6 = __toESM(require_react(), 1);
+  var import_react7 = __toESM(require_react(), 1);
 
   // src/ui/components/presence-row.tsx
-  var import_react5 = __toESM(require_react(), 1);
+  var import_react6 = __toESM(require_react(), 1);
 
   // src/content/labels.ts
   var SERVICE_TAIL = /\s*\((?:\d+\s*(?:эп|сери)[^)]*|ошибка|error)\)\s*$/iu;
@@ -13309,8 +13346,80 @@ Error generating stack: ` + x.message + `
     });
   }
 
-  // src/ui/components/presence-row.tsx
+  // src/ui/new-year/snowball.tsx
+  var import_react5 = __toESM(require_react(), 1);
   var jsx_runtime5 = __toESM(require_jsx_runtime(), 1);
+  var BALL = "M-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0ZM2.5 -1a2.7 2.7 0 1 0 5.5 0a2.7 2.7 0 1 0 -5.5 0ZM.6 4.2a2.7 2.7 0 1 0 5.4 0a2.7 2.7 0 1 0 -5.4 0ZM-3.9 4.7a3.4 3.4 0 1 0 6.8 0a3.4 3.4 0 1 0 -6.8 0ZM-6.4 3.9a2.7 2.7 0 1 0 5.4 0a2.7 2.7 0 1 0 -5.4 0ZM-8 .8a2.9 2.9 0 1 0 5.9 0a2.9 2.9 0 1 0 -5.9 0ZM-6.7 -3.4a3.1 3.1 0 1 0 6.3 0a3.1 3.1 0 1 0 -6.3 0ZM-2.9 -5.3a2.8 2.8 0 1 0 5.7 0a2.8 2.8 0 1 0 -5.7 0ZM.2 -3.5a3.2 3.2 0 1 0 6.4 0a3.2 3.2 0 1 0 -6.4 0Z";
+  function Ball() {
+    return /* @__PURE__ */ jsx_runtime5.jsxs("svg", {
+      width: "20",
+      height: "20",
+      viewBox: "-10 -10 20 20",
+      "aria-hidden": "true",
+      children: [
+        /* @__PURE__ */ jsx_runtime5.jsx("path", {
+          d: BALL,
+          fill: "#9fb9e2",
+          transform: "translate(.4 .9)"
+        }),
+        /* @__PURE__ */ jsx_runtime5.jsx("path", {
+          d: BALL,
+          fill: "#fff",
+          transform: "translate(-.2 -.3) scale(.96)"
+        }),
+        /* @__PURE__ */ jsx_runtime5.jsx("path", {
+          d: "M-1.5 4.6A5 5 0 0 0 4.6 -1.5",
+          fill: "none",
+          stroke: "#cfdff5",
+          strokeWidth: "1.5",
+          strokeLinecap: "round"
+        })
+      ]
+    });
+  }
+  function Snowball({ person }) {
+    const { panel } = usePanel();
+    const button = import_react5.useRef(null);
+    const way = import_react5.useRef(0);
+    const { target } = panel;
+    const toss = () => {
+      const from = button.current?.getBoundingClientRect();
+      const to = button.current?.parentElement?.querySelector(".ava")?.getBoundingClientRect();
+      if (from === undefined || to === undefined)
+        return;
+      way.current = to.x + to.width / 2 - from.x - from.width / 2;
+      panel.throwSnowball(person.id);
+    };
+    return /* @__PURE__ */ jsx_runtime5.jsxs(jsx_runtime5.Fragment, {
+      children: [
+        /* @__PURE__ */ jsx_runtime5.jsx("button", {
+          ref: button,
+          className: target === null ? "snowball" : "snowball thrown",
+          title: words.newYear.toss,
+          "aria-label": words.newYear.tossAt(person.name),
+          disabled: target !== null,
+          onClick: toss,
+          children: /* @__PURE__ */ jsx_runtime5.jsx(Ball, {})
+        }),
+        target === person.id ? /* @__PURE__ */ jsx_runtime5.jsxs(jsx_runtime5.Fragment, {
+          children: [
+            /* @__PURE__ */ jsx_runtime5.jsx("span", {
+              className: "flying",
+              style: { "--way": `${way.current}px` },
+              children: /* @__PURE__ */ jsx_runtime5.jsx(Ball, {})
+            }),
+            /* @__PURE__ */ jsx_runtime5.jsx("span", {
+              className: "snowed",
+              children: /* @__PURE__ */ jsx_runtime5.jsx(Ball, {})
+            })
+          ]
+        }) : null
+      ]
+    });
+  }
+
+  // src/ui/components/presence-row.tsx
+  var jsx_runtime6 = __toESM(require_jsx_runtime(), 1);
   var KIND = {
     moving: "play",
     still: "pause",
@@ -13325,17 +13434,17 @@ Error generating stack: ` + x.message + `
   var PING_BAD = 500;
   function Ping({ ms }) {
     const bars = ms >= PING_BAD ? 1 : ms >= PING_SLOW ? 2 : 3;
-    return /* @__PURE__ */ jsx_runtime5.jsxs("span", {
+    return /* @__PURE__ */ jsx_runtime6.jsxs("span", {
       className: `ping bars${bars}`,
       title: words.person.ping,
       children: [
-        /* @__PURE__ */ jsx_runtime5.jsx("svg", {
+        /* @__PURE__ */ jsx_runtime6.jsx("svg", {
           width: "10",
           height: "8",
           viewBox: "0 0 10 8",
           fill: "currentColor",
           "aria-hidden": "true",
-          children: [3, 5.5, 8].map((height, i) => /* @__PURE__ */ jsx_runtime5.jsx("rect", {
+          children: [3, 5.5, 8].map((height, i) => /* @__PURE__ */ jsx_runtime6.jsx("rect", {
             x: i * 3.75,
             y: 8 - height,
             width: "2.5",
@@ -13356,7 +13465,7 @@ Error generating stack: ` + x.message + `
     const kind = !person.online ? "offline" : nowhere ? "away" : KIND[person.mode ?? "away"];
     const stale = sync.view.link !== "online" && !person.me;
     const initial = (Array.from(person.name.trim())[0] ?? "?").toUpperCase();
-    const known = import_react5.useRef(0);
+    const known = import_react6.useRef(0);
     if (person.position !== null)
       known.current = person.position;
     const pos = known.current + (kind === "play" ? panel.sinceView() : 0);
@@ -13369,46 +13478,46 @@ Error generating stack: ` + x.message + `
         action: () => panel.kick(person.id)
       });
     };
-    return /* @__PURE__ */ jsx_runtime5.jsxs("div", {
+    return /* @__PURE__ */ jsx_runtime6.jsxs("div", {
       className: person.me ? "person me" : stale ? "person stale" : "person",
       children: [
-        /* @__PURE__ */ jsx_runtime5.jsx("span", {
+        /* @__PURE__ */ jsx_runtime6.jsx("span", {
           className: "ava",
           children: initial
         }),
-        /* @__PURE__ */ jsx_runtime5.jsxs("span", {
+        /* @__PURE__ */ jsx_runtime6.jsxs("span", {
           className: "who",
           children: [
-            person.me ? /* @__PURE__ */ jsx_runtime5.jsx(OwnName, {
+            person.me ? /* @__PURE__ */ jsx_runtime6.jsx(OwnName, {
               name: person.name
-            }) : /* @__PURE__ */ jsx_runtime5.jsx("span", {
+            }) : /* @__PURE__ */ jsx_runtime6.jsx("span", {
               className: "pname",
               title: person.name,
               children: person.name
             }),
-            /* @__PURE__ */ jsx_runtime5.jsx("span", {
+            /* @__PURE__ */ jsx_runtime6.jsx("span", {
               className: `pstate ${kind}`,
               children: words.person.state[kind]
             })
           ]
         }),
-        /* @__PURE__ */ jsx_runtime5.jsxs("span", {
+        /* @__PURE__ */ jsx_runtime6.jsxs("span", {
           className: "nums",
           children: [
-            atPlayer ? /* @__PURE__ */ jsx_runtime5.jsx("span", {
+            atPlayer ? /* @__PURE__ */ jsx_runtime6.jsx("span", {
               className: "pmeta",
               children: fmtTime(pos)
             }) : null,
-            person.ping === null || stale ? null : /* @__PURE__ */ jsx_runtime5.jsx(Ping, {
+            person.ping === null || stale ? null : /* @__PURE__ */ jsx_runtime6.jsx(Ping, {
               ms: person.ping
             })
           ]
         }),
-        person.me ? null : /* @__PURE__ */ jsx_runtime5.jsx("button", {
+        person.me ? null : /* @__PURE__ */ jsx_runtime6.jsx("button", {
           className: "kick",
           title: words.person.kick(person.name),
           onClick: kick,
-          children: /* @__PURE__ */ jsx_runtime5.jsx("svg", {
+          children: /* @__PURE__ */ jsx_runtime6.jsx("svg", {
             width: "9",
             height: "9",
             viewBox: "0 0 10 10",
@@ -13417,11 +13526,14 @@ Error generating stack: ` + x.message + `
             strokeWidth: "1.6",
             strokeLinecap: "round",
             "aria-hidden": "true",
-            children: /* @__PURE__ */ jsx_runtime5.jsx("path", {
+            children: /* @__PURE__ */ jsx_runtime6.jsx("path", {
               d: "M1.5 1.5l7 7M8.5 1.5l-7 7"
             })
           })
-        })
+        }),
+        panel.festive && person.snow ? /* @__PURE__ */ jsx_runtime6.jsx(Snowball, {
+          person
+        }) : null
       ]
     });
   }
@@ -13592,9 +13704,11 @@ Error generating stack: ` + x.message + `
   .panel.warm .panel-body { opacity: .5; transition: none; }
   .head { display: flex; align-items: center; gap: 9px; height: 26px; }
   .head img { width: 24px; height: 24px; }
-  .head b { font-size: 15px; font-weight: 600; letter-spacing: -.1px; }
+  .head b { font-size: 15px; font-weight: 600; letter-spacing: -.1px; white-space: nowrap; }
+  /* Рядом с длинным состоянием версии места нет, тогда она уходит на вторую строку, а та не видна. */
+  .title { flex: 1; display: flex; flex-wrap: wrap; column-gap: 9px; height: 26px; line-height: 26px; overflow: hidden; }
   .ver { font-size: 10px; color: rgba(255, 255, 255, .52); padding-top: 3px; }
-  .status { margin-left: auto; font-size: 12px; color: rgba(255, 255, 255, .74); white-space: nowrap; }
+  .status { font-size: 12px; color: rgba(255, 255, 255, .74); white-space: nowrap; }
   .view { display: flex; flex-direction: column; gap: 12px; }
   .code, .list, .prompt, .note { background: rgba(255, 255, 255, .11); border-radius: 16px; }
   input {
@@ -13757,46 +13871,46 @@ Error generating stack: ` + x.message + `
 `;
 
   // src/ui/components/presence-list.tsx
-  var jsx_runtime6 = __toESM(require_jsx_runtime(), 1);
+  var jsx_runtime7 = __toESM(require_jsx_runtime(), 1);
   function PresenceList() {
     const { people } = usePanel().sync.view;
-    return /* @__PURE__ */ jsx_runtime6.jsx("div", {
+    return /* @__PURE__ */ jsx_runtime7.jsx("div", {
       className: people.length > ROWS_SHOWN ? "list people more" : "list people",
-      children: people.map((person) => /* @__PURE__ */ jsx_runtime6.jsx(PresenceRow, {
+      children: people.map((person) => /* @__PURE__ */ jsx_runtime7.jsx(PresenceRow, {
         person
       }, person.me ? "me" : person.id))
     });
   }
 
   // src/ui/components/sync-icon.tsx
-  var jsx_runtime7 = __toESM(require_jsx_runtime(), 1);
+  var jsx_runtime8 = __toESM(require_jsx_runtime(), 1);
   var SIZE = 13;
   var PATHS = {
-    ok: /* @__PURE__ */ jsx_runtime7.jsx("path", {
+    ok: /* @__PURE__ */ jsx_runtime8.jsx("path", {
       d: "M3.5 8.5l3 3 6-6.5"
     }),
-    tune: /* @__PURE__ */ jsx_runtime7.jsx("path", {
+    tune: /* @__PURE__ */ jsx_runtime8.jsx("path", {
       d: "M3 4.5l4.5 3.5L3 11.5M9 4.5L13.5 8 9 11.5"
     }),
-    catch: /* @__PURE__ */ jsx_runtime7.jsx("path", {
+    catch: /* @__PURE__ */ jsx_runtime8.jsx("path", {
       d: "M13 8a5 5 0 1 1-1.6-3.7M13 3v3h-3"
     }),
-    buffer: /* @__PURE__ */ jsx_runtime7.jsx("path", {
+    buffer: /* @__PURE__ */ jsx_runtime8.jsx("path", {
       d: "M8 3a5 5 0 1 0 5 5"
     }),
-    pause: /* @__PURE__ */ jsx_runtime7.jsx("path", {
+    pause: /* @__PURE__ */ jsx_runtime8.jsx("path", {
       d: "M6 4v8M10 4v8"
     }),
-    ad: /* @__PURE__ */ jsx_runtime7.jsx("path", {
+    ad: /* @__PURE__ */ jsx_runtime8.jsx("path", {
       d: "M2.5 4h11v8h-11zM7 6.5l3 1.5-3 1.5z"
     }),
-    idle: /* @__PURE__ */ jsx_runtime7.jsx("path", {
+    idle: /* @__PURE__ */ jsx_runtime8.jsx("path", {
       d: "M8 8h.01",
       strokeWidth: "7.4"
     })
   };
   function SyncIcon({ kind }) {
-    return /* @__PURE__ */ jsx_runtime7.jsx("svg", {
+    return /* @__PURE__ */ jsx_runtime8.jsx("svg", {
       className: `ico ${kind}`,
       width: SIZE,
       height: SIZE,
@@ -13812,7 +13926,7 @@ Error generating stack: ` + x.message + `
   }
 
   // src/ui/components/sync-status.tsx
-  var jsx_runtime8 = __toESM(require_jsx_runtime(), 1);
+  var jsx_runtime9 = __toESM(require_jsx_runtime(), 1);
   var BY_SPEED_SEC = 2;
   var { sync } = words;
   var WHY = {
@@ -13879,13 +13993,13 @@ Error generating stack: ` + x.message + `
     const deps = usePanel();
     const { view } = deps.sync;
     const { kind, text } = syncState(deps, view);
-    return /* @__PURE__ */ jsx_runtime8.jsxs("div", {
+    return /* @__PURE__ */ jsx_runtime9.jsxs("div", {
       className: "sync-line",
       children: [
-        /* @__PURE__ */ jsx_runtime8.jsx(SyncIcon, {
+        /* @__PURE__ */ jsx_runtime9.jsx(SyncIcon, {
           kind
         }),
-        /* @__PURE__ */ jsx_runtime8.jsx("span", {
+        /* @__PURE__ */ jsx_runtime9.jsx("span", {
           children: text
         })
       ]
@@ -13893,7 +14007,7 @@ Error generating stack: ` + x.message + `
   }
 
   // src/ui/components/room-view.tsx
-  var jsx_runtime9 = __toESM(require_jsx_runtime(), 1);
+  var jsx_runtime10 = __toESM(require_jsx_runtime(), 1);
   var EMPTY_CODE = "––––––";
   var COPY_FEEDBACK_MS = 900;
   function episodeLine(picked) {
@@ -13901,7 +14015,7 @@ Error generating stack: ` + x.message + `
   }
   var names = (picked) => [words.room.episode(picked?.episode?.label ?? ""), picked?.dub?.label ?? ""].filter(Boolean);
   function CopyIcon() {
-    return /* @__PURE__ */ jsx_runtime9.jsxs("svg", {
+    return /* @__PURE__ */ jsx_runtime10.jsxs("svg", {
       width: "17",
       height: "17",
       viewBox: "0 0 17 17",
@@ -13910,27 +14024,27 @@ Error generating stack: ` + x.message + `
       strokeWidth: "1.4",
       "aria-hidden": "true",
       children: [
-        /* @__PURE__ */ jsx_runtime9.jsx("rect", {
+        /* @__PURE__ */ jsx_runtime10.jsx("rect", {
           x: "5.6",
           y: "5.6",
           width: "8.6",
           height: "8.6",
           rx: "2.4"
         }),
-        /* @__PURE__ */ jsx_runtime9.jsx("path", {
+        /* @__PURE__ */ jsx_runtime10.jsx("path", {
           d: "M3.9 11.2A2 2 0 0 1 2.8 9.4V4.8a2 2 0 0 1 2-2h4.6a2 2 0 0 1 1.8 1.1"
         })
       ]
     });
   }
   function PlayIcon() {
-    return /* @__PURE__ */ jsx_runtime9.jsx("svg", {
+    return /* @__PURE__ */ jsx_runtime10.jsx("svg", {
       width: "14",
       height: "14",
       viewBox: "0 0 15 15",
       fill: "currentColor",
       "aria-hidden": "true",
-      children: /* @__PURE__ */ jsx_runtime9.jsx("path", {
+      children: /* @__PURE__ */ jsx_runtime10.jsx("path", {
         d: "M4 2.6v9.8a.7.7 0 0 0 1.1.6l7.4-4.9a.7.7 0 0 0 0-1.2L5.1 2A.7.7 0 0 0 4 2.6z"
       })
     });
@@ -13939,22 +14053,22 @@ Error generating stack: ` + x.message + `
     const [title, dub] = names(picked);
     if (title === undefined)
       return null;
-    return /* @__PURE__ */ jsx_runtime9.jsxs("div", {
+    return /* @__PURE__ */ jsx_runtime10.jsxs("div", {
       className: "list episode",
       title: episodeLine(picked),
       children: [
-        /* @__PURE__ */ jsx_runtime9.jsx("span", {
+        /* @__PURE__ */ jsx_runtime10.jsx("span", {
           className: "ava",
-          children: /* @__PURE__ */ jsx_runtime9.jsx(PlayIcon, {})
+          children: /* @__PURE__ */ jsx_runtime10.jsx(PlayIcon, {})
         }),
-        /* @__PURE__ */ jsx_runtime9.jsxs("span", {
+        /* @__PURE__ */ jsx_runtime10.jsxs("span", {
           className: "who",
           children: [
-            /* @__PURE__ */ jsx_runtime9.jsx("span", {
+            /* @__PURE__ */ jsx_runtime10.jsx("span", {
               className: "pname",
               children: title
             }),
-            dub === undefined ? null : /* @__PURE__ */ jsx_runtime9.jsx("span", {
+            dub === undefined ? null : /* @__PURE__ */ jsx_runtime10.jsx("span", {
               className: "dub",
               children: dub
             })
@@ -13966,8 +14080,8 @@ Error generating stack: ` + x.message + `
   function RoomView() {
     const { sync, panel } = usePanel();
     const { code, watching } = sync.view;
-    const [copyState, setCopyState] = import_react6.useState("idle");
-    import_react6.useEffect(() => {
+    const [copyState, setCopyState] = import_react7.useState("idle");
+    import_react7.useEffect(() => {
       if (copyState === "idle")
         return;
       const timer = setTimeout(() => setCopyState("idle"), COPY_FEEDBACK_MS);
@@ -13997,10 +14111,10 @@ Error generating stack: ` + x.message + `
         action: () => panel.leave()
       });
     };
-    return /* @__PURE__ */ jsx_runtime9.jsxs("div", {
+    return /* @__PURE__ */ jsx_runtime10.jsxs("div", {
       className: "view",
       children: [
-        /* @__PURE__ */ jsx_runtime9.jsxs("div", {
+        /* @__PURE__ */ jsx_runtime10.jsxs("div", {
           className: copyState === "idle" ? "code" : "code said",
           role: "button",
           tabIndex: 0,
@@ -14014,19 +14128,19 @@ Error generating stack: ` + x.message + `
           },
           children: [
             copyState === "ok" ? words.room.copied : copyState === "err" ? words.room.notCopied : code ?? EMPTY_CODE,
-            copyState === "idle" ? /* @__PURE__ */ jsx_runtime9.jsx(CopyIcon, {}) : null
+            copyState === "idle" ? /* @__PURE__ */ jsx_runtime10.jsx(CopyIcon, {}) : null
           ]
         }),
-        /* @__PURE__ */ jsx_runtime9.jsx("div", {
+        /* @__PURE__ */ jsx_runtime10.jsx("div", {
           className: "muted",
           children: words.room.share
         }),
-        /* @__PURE__ */ jsx_runtime9.jsx(EpisodeCard, {
+        /* @__PURE__ */ jsx_runtime10.jsx(EpisodeCard, {
           picked: watching?.picked
         }),
-        /* @__PURE__ */ jsx_runtime9.jsx(PresenceList, {}),
-        /* @__PURE__ */ jsx_runtime9.jsx(SyncStatus, {}),
-        /* @__PURE__ */ jsx_runtime9.jsx("button", {
+        /* @__PURE__ */ jsx_runtime10.jsx(PresenceList, {}),
+        /* @__PURE__ */ jsx_runtime10.jsx(SyncStatus, {}),
+        /* @__PURE__ */ jsx_runtime10.jsx("button", {
           className: "secondary",
           onClick: leave,
           children: words.room.leave
@@ -14036,23 +14150,23 @@ Error generating stack: ` + x.message + `
   }
 
   // src/ui/components/room-prompt.tsx
-  var jsx_runtime10 = __toESM(require_jsx_runtime(), 1);
+  var jsx_runtime11 = __toESM(require_jsx_runtime(), 1);
   var { apart } = words;
   function targetHostLabel(url) {
     const host = new URL(url).hostname;
     return host !== location.hostname ? apart.goTo(host) : apart.goHere;
   }
   function leftRoomFilm({ panel, sync }) {
-    return /* @__PURE__ */ jsx_runtime10.jsxs(jsx_runtime10.Fragment, {
+    return /* @__PURE__ */ jsx_runtime11.jsxs(jsx_runtime11.Fragment, {
       children: [
-        /* @__PURE__ */ jsx_runtime10.jsx("div", {
+        /* @__PURE__ */ jsx_runtime11.jsx("div", {
           children: apart.left
         }),
-        sync.view.canShare ? /* @__PURE__ */ jsx_runtime10.jsx("button", {
+        sync.view.canShare ? /* @__PURE__ */ jsx_runtime11.jsx("button", {
           onClick: () => panel.share(),
           children: apart.shareThis
         }) : null,
-        /* @__PURE__ */ jsx_runtime10.jsx("button", {
+        /* @__PURE__ */ jsx_runtime11.jsx("button", {
           className: "secondary",
           onClick: () => panel.acceptOffer(),
           children: apart.back
@@ -14061,21 +14175,21 @@ Error generating stack: ` + x.message + `
     });
   }
   function otherFilm({ panel, sync }, film) {
-    return /* @__PURE__ */ jsx_runtime10.jsxs(jsx_runtime10.Fragment, {
+    return /* @__PURE__ */ jsx_runtime11.jsxs(jsx_runtime11.Fragment, {
       children: [
-        /* @__PURE__ */ jsx_runtime10.jsx("div", {
+        /* @__PURE__ */ jsx_runtime11.jsx("div", {
           children: film.title === "" ? apart.otherFilm : apart.friendWatches(film.title)
         }),
-        /* @__PURE__ */ jsx_runtime10.jsx("button", {
+        /* @__PURE__ */ jsx_runtime11.jsx("button", {
           onClick: () => panel.acceptOffer(),
           children: targetHostLabel(film.url)
         }),
-        /* @__PURE__ */ jsx_runtime10.jsx("button", {
+        /* @__PURE__ */ jsx_runtime11.jsx("button", {
           className: "secondary",
           onClick: () => panel.declineOffer(),
           children: apart.stay
         }),
-        sync.view.canShare ? /* @__PURE__ */ jsx_runtime10.jsx("button", {
+        sync.view.canShare ? /* @__PURE__ */ jsx_runtime11.jsx("button", {
           className: "secondary",
           onClick: () => panel.share(),
           children: apart.shareMine
@@ -14117,50 +14231,50 @@ Error generating stack: ` + x.message + `
     const { offer } = deps.sync.view;
     if (offer === null) {
       const note = hints(deps);
-      return note === null ? null : /* @__PURE__ */ jsx_runtime10.jsx(NoteCard, {
+      return note === null ? null : /* @__PURE__ */ jsx_runtime11.jsx(NoteCard, {
         className: "prompt",
         note
       });
     }
-    return /* @__PURE__ */ jsx_runtime10.jsx("div", {
+    return /* @__PURE__ */ jsx_runtime11.jsx("div", {
       className: "prompt",
       children: deps.panel.leftRoomFilm() ? leftRoomFilm(deps) : otherFilm(deps, offer)
     });
   }
 
   // src/ui/components/notices.tsx
-  var jsx_runtime11 = __toESM(require_jsx_runtime(), 1);
+  var jsx_runtime12 = __toESM(require_jsx_runtime(), 1);
   var REFUSAL_MS = 5000;
   function Notices() {
     const { panel } = usePanel();
     const { joined, refused, gone, hint } = panel;
-    import_react7.useEffect(() => {
+    import_react8.useEffect(() => {
       if (refused === null || refused.field !== undefined)
         return;
       const timer = setTimeout(() => panel.forgive(), REFUSAL_MS);
       return () => clearTimeout(timer);
     }, [refused, panel]);
-    return /* @__PURE__ */ jsx_runtime11.jsxs(jsx_runtime11.Fragment, {
+    return /* @__PURE__ */ jsx_runtime12.jsxs(jsx_runtime12.Fragment, {
       children: [
-        gone === null ? null : /* @__PURE__ */ jsx_runtime11.jsx(NoteCard, {
+        gone === null ? null : /* @__PURE__ */ jsx_runtime12.jsx(NoteCard, {
           className: "error",
           note: gone
         }),
-        joined && refused !== null ? /* @__PURE__ */ jsx_runtime11.jsx(NoteCard, {
+        joined && refused !== null ? /* @__PURE__ */ jsx_runtime12.jsx(NoteCard, {
           className: "error",
           note: refused
         }) : null,
-        hint === null ? null : /* @__PURE__ */ jsx_runtime11.jsx(NoteCard, {
+        hint === null ? null : /* @__PURE__ */ jsx_runtime12.jsx(NoteCard, {
           className: "hint",
           note: hint
         }),
-        joined ? /* @__PURE__ */ jsx_runtime11.jsx(RoomPrompt, {}) : null
+        joined ? /* @__PURE__ */ jsx_runtime12.jsx(RoomPrompt, {}) : null
       ]
     });
   }
 
   // src/ui/components/pill.tsx
-  var import_react8 = __toESM(require_react(), 1);
+  var import_react10 = __toESM(require_react(), 1);
 
   // src/ui/pill-place.ts
   var KEY_PREFIX = "pillPos:";
@@ -14228,39 +14342,246 @@ Error generating stack: ` + x.message + `
   }
 
   // src/ui/components/face.tsx
-  var jsx_runtime12 = __toESM(require_jsx_runtime(), 1);
+  var jsx_runtime13 = __toESM(require_jsx_runtime(), 1);
   var ME = "M1 10.2A10.2 10.2 0 0 1 17.04 1.84L39.64 17.64A10.2 10.2 0 0 1 39.64 34.36L17.04 50.16A10.2 10.2 0 0 1 1 41.8Z";
   var FRIEND = "M82.96 1.84A10.2 10.2 0 0 1 99 10.2L99 41.8A10.2 10.2 0 0 1 82.96 50.16L60.36 34.36A10.2 10.2 0 0 1 60.36 17.64Z";
   var MOUTH = "M83.24 64C87.51 64 92.13 63.41 95.63 65.87C97.56 67.23 98.81 69.37 98.98 71.73C99.17 74.41 97.88 76.91 96.12 78.95C92.66 82.94 88.11 85.76 83.48 88.29C77.07 91.78 70.26 94.44 63.23 96.4C56.21 98.35 48.99 99.57 41.71 99.91C35.65 100.19 29.54 99.94 23.66 98.47C19.31 97.38 15.15 95.57 11.63 92.8C8.33 90.2 5.74 86.83 3.92 83.05C2.22 79.51 .69 75.76 1.04 71.86C1.25 69.46 2.47 67.26 4.43 65.87C7.93 63.41 12.55 64 16.83 64Z";
   function Face({ alone }) {
-    return /* @__PURE__ */ jsx_runtime12.jsxs("svg", {
+    return /* @__PURE__ */ jsx_runtime13.jsxs("svg", {
       className: alone ? "face alone" : "face",
       viewBox: "0 0 100 100",
       "aria-hidden": "true",
       children: [
-        /* @__PURE__ */ jsx_runtime12.jsx("path", {
+        /* @__PURE__ */ jsx_runtime13.jsx("path", {
           d: ME
         }),
-        /* @__PURE__ */ jsx_runtime12.jsx("path", {
+        /* @__PURE__ */ jsx_runtime13.jsx("path", {
           className: "friend",
           d: FRIEND
         }),
-        /* @__PURE__ */ jsx_runtime12.jsx("path", {
+        /* @__PURE__ */ jsx_runtime13.jsx("path", {
           d: MOUTH
         })
       ]
     });
   }
 
+  // src/ui/new-year/decor.tsx
+  var import_react9 = __toESM(require_react(), 1);
+
+  // src/ui/new-year/shapes.ts
+  var PANEL_SNOW = "M6 9.4C5.8 6.5 3.2 2.3 14.1 -3.6C24.9 -9.4 22.1 -6.6 41.3 -9.7C60.5 -12.8 55 -12.5 76.7 -13.8C98.3 -15 90.3 -13.2 112 -13.7C133.7 -14.2 125.7 -15.8 147.3 -15.3C169 -14.8 161 -13 182.7 -12.2C204.3 -11.5 196.3 -13.9 218 -12.9C239.7 -12 231.7 -10.5 253.3 -9.3C275 -8 269.5 -10.7 288.7 -8.8C307.9 -6.9 305.1 -8.7 315.9 -3.1C326.8 2.5 324.3 6.6 324 9.4C323.8 12.1 321.7 8.3 315.1 5.9C308.6 3.5 314.2 1.1 302.5 1.6C290.8 2 294 7.4 277 7.4C259.9 7.5 263.4 1.1 247 1.8C230.6 2.4 237.4 9.6 223.5 9.5C209.7 9.5 215.5 1.6 201.8 1.7C188.2 1.7 195.2 9.7 179.1 9.6C163.1 9.6 166 2.4 149.5 1.5C133 .6 138.8 6.5 125.3 6.7C111.8 6.8 118.9 1 105.5 2C92.1 3 98.3 9.9 81.7 10C65 10 67.3 3.3 51.1 2.2C35 1 40.1 5.2 29 6.3C17.8 7.5 21.9 5 14.9 5.9C7.8 6.8 6.3 12.3 6 9.4Z";
+  var PILL_SNOW = "M-25.9 -9.4C-26.2 -10.9 -26.5 -15.1 -25.8 -17.6C-25.1 -20.1 -23.6 -22.7 -21.8 -24.7C-20 -26.7 -17.5 -28.1 -15.1 -29.5C-12.7 -30.9 -10.2 -32.8 -7.6 -33.1C-4.9 -33.5 -1.8 -32.5 .8 -31.5C3.3 -30.5 5.6 -28.6 7.7 -27.2C9.7 -25.8 12.6 -24.1 13.3 -23C14 -22 13.2 -20.8 12.1 -20.9C11 -21.1 8.6 -23.8 6.7 -23.9C4.8 -23.9 2.5 -21.5 .5 -21.4C-1.5 -21.2 -3.6 -23.5 -5.3 -23.1C-6.9 -22.6 -7.7 -19.3 -9.5 -18.5C-11.3 -17.7 -14.6 -19.2 -16 -18.2C-17.5 -17.1 -17 -14.1 -18.3 -12.5C-19.6 -10.9 -22.5 -9.2 -23.7 -8.6C-25 -8.1 -25.5 -7.9 -25.9 -9.4Z";
+  var WIRE = "M0 9Q78.4 31.6 178.2 8Q242 27.3 330 7";
+  var I = "M-11.3 -14.7A11.3 11.3 0 0 1 11.3 -14.7V14.7A11.3 11.3 0 0 1 -11.3 14.7Z";
+  var X = "M68.78 12.37L82.91 1.97A10.1 10.1 0 0 1 97.03 4.11A10.1 10.1 0 0 1 94.89 18.23L87.07 23.99A2.5 2.5 0 0 0 87.07 28.01L94.89 33.77A10.1 10.1 0 0 1 97.03 47.89A10.1 10.1 0 0 1 82.91 50.03L68.78 39.63A2.5 2.5 0 0 0 65.82 39.63L51.69 50.03A10.1 10.1 0 0 1 37.57 47.89A10.1 10.1 0 0 1 39.71 33.77L47.53 28.01A2.5 2.5 0 0 0 47.53 23.99L39.71 18.23A10.1 10.1 0 0 1 37.57 4.11A10.1 10.1 0 0 1 51.69 1.97L65.82 12.37A2.5 2.5 0 0 0 68.78 12.37Z";
+  var SPARK = "M61.28 -2.71A6.8 6.8 0 0 1 73.92 -2.71L77.39 6.02Q79.6 11.6 85.22 13.71L94.59 17.24A6.8 6.8 0 0 1 94.59 29.97L85.22 33.49Q79.6 35.6 77.39 41.18L73.92 49.91A6.8 6.8 0 0 1 61.28 49.91L57.81 41.18Q55.6 35.6 49.98 33.49L40.61 29.97A6.8 6.8 0 0 1 40.61 17.24L49.98 13.71Q55.6 11.6 57.81 6.02Z";
+  var LAMPS = [
+    { d: I, middle: [0, 0], color: "#fff" },
+    { d: X, middle: [67.3, 26], color: "#f5286b" },
+    { d: FRIEND, middle: [75.5, 26], color: "#ffc02e" },
+    { d: SPARK, middle: [67.6, 23.6], color: "#d3f95c" },
+    { d: ME, middle: [24.5, 26], color: "#b98cff" }
+  ];
+  var HOOKS = [
+    [18.1, 13.5, -7],
+    [50.8, 18.6, 5],
+    [83.4, 20, -3],
+    [116, 18.4, 8],
+    [148.7, 14, -5],
+    [181.3, 8.9, 4],
+    [213.9, 15.5, -8],
+    [246.6, 17.4, 6],
+    [279.2, 15.6, -4],
+    [311.9, 10.8, 7]
+  ];
+  var FORMING_MS = LIMITS.snowballGapMs + 200;
+  var FALL = 320;
+  var FAR_SNOW = [
+    [14, 22, 0.8],
+    [61, 71, 1],
+    [118, 12, 0.7],
+    [163, 104, 0.9],
+    [212, 48, 1.1],
+    [271, 83, 0.7],
+    [318, 29, 0.9],
+    [352, 131, 0.8],
+    [33, 158, 1],
+    [92, 201, 0.8],
+    [147, 243, 1],
+    [199, 176, 0.7],
+    [248, 221, 1],
+    [303, 190, 0.8],
+    [71, 288, 0.9],
+    [226, 297, 0.8],
+    [337, 266, 1]
+  ];
+  var NEAR_SNOW = [
+    [42, 41, 1.6],
+    [139, 63, 1.9],
+    [287, 27, 1.5],
+    [331, 112, 1.8],
+    [87, 136, 1.4],
+    [236, 149, 2],
+    [21, 229, 1.8],
+    [178, 214, 1.5],
+    [308, 246, 1.7],
+    [112, 289, 1.9]
+  ];
+  var NEAR_FLAKES = [[196, 92, 12], [58, 184, 40], [264, 281, 25], [355, 35, 5]];
+
+  // src/ui/new-year/decor.tsx
+  var jsx_runtime14 = __toESM(require_jsx_runtime(), 1);
+  function Snow({ id, box, d }) {
+    return /* @__PURE__ */ jsx_runtime14.jsxs("svg", {
+      className: `snow ${id}`,
+      viewBox: box,
+      "aria-hidden": "true",
+      children: [
+        /* @__PURE__ */ jsx_runtime14.jsxs("linearGradient", {
+          id,
+          x2: "0",
+          y2: "1",
+          children: [
+            /* @__PURE__ */ jsx_runtime14.jsx("stop", {
+              offset: ".15",
+              stopColor: "#fff"
+            }),
+            /* @__PURE__ */ jsx_runtime14.jsx("stop", {
+              offset: "1",
+              stopColor: "#cfdff5"
+            })
+          ]
+        }),
+        /* @__PURE__ */ jsx_runtime14.jsx("path", {
+          d,
+          fill: `url(#${id})`
+        })
+      ]
+    });
+  }
+  var PanelSnow = import_react9.memo(() => /* @__PURE__ */ jsx_runtime14.jsx(Snow, {
+    id: "on-panel",
+    box: "0 -18 330 32",
+    d: PANEL_SNOW
+  }));
+  var PillSnow = import_react9.memo(() => /* @__PURE__ */ jsx_runtime14.jsx(Snow, {
+    id: "on-pill",
+    box: "-35 -35 70 70",
+    d: PILL_SNOW
+  }));
+  function Garland() {
+    const { panel, sync } = usePanel();
+    const { people } = sync.view;
+    return /* @__PURE__ */ jsx_runtime14.jsxs("svg", {
+      className: "garland",
+      viewBox: "0 0 330 46",
+      "aria-hidden": "true",
+      children: [
+        LAMPS.map(({ color }, i) => /* @__PURE__ */ jsx_runtime14.jsxs("radialGradient", {
+          id: `glow-${i}`,
+          children: [
+            /* @__PURE__ */ jsx_runtime14.jsx("stop", {
+              offset: ".25",
+              stopColor: color,
+              stopOpacity: ".5"
+            }),
+            /* @__PURE__ */ jsx_runtime14.jsx("stop", {
+              offset: "1",
+              stopColor: color,
+              stopOpacity: "0"
+            })
+          ]
+        }, color)),
+        /* @__PURE__ */ jsx_runtime14.jsx("path", {
+          className: "wire",
+          d: WIRE
+        }),
+        HOOKS.map(([x, y, turn], i) => {
+          const kind = i % LAMPS.length;
+          const { d, middle, color } = LAMPS[kind];
+          const lit = !panel.joined || people[i]?.online === true;
+          return /* @__PURE__ */ jsx_runtime14.jsxs("g", {
+            className: lit ? "lamp lit" : "lamp",
+            transform: `translate(${x} ${y}) rotate(${turn})`,
+            children: [
+              /* @__PURE__ */ jsx_runtime14.jsx("circle", {
+                cy: "9.6",
+                r: "16",
+                fill: `url(#glow-${kind})`
+              }),
+              /* @__PURE__ */ jsx_runtime14.jsx("rect", {
+                x: "-2.6",
+                y: "-1.6",
+                width: "5.2",
+                height: "5",
+                rx: "1.5"
+              }),
+              /* @__PURE__ */ jsx_runtime14.jsx("path", {
+                d,
+                style: { color },
+                transform: `translate(0 9.8) scale(.235) translate(${-middle[0]} ${-middle[1]})`
+              })
+            ]
+          }, x);
+        })
+      ]
+    });
+  }
+  function Layer({ name, dots, flakes = [] }) {
+    return /* @__PURE__ */ jsx_runtime14.jsxs("svg", {
+      className: name,
+      children: [
+        /* @__PURE__ */ jsx_runtime14.jsxs("pattern", {
+          id: name,
+          width: "370",
+          height: FALL,
+          patternUnits: "userSpaceOnUse",
+          children: [
+            dots.map(([x, y, r]) => /* @__PURE__ */ jsx_runtime14.jsx("circle", {
+              cx: x,
+              cy: y,
+              r
+            }, x)),
+            flakes.map(([x, y, turn]) => /* @__PURE__ */ jsx_runtime14.jsx("path", {
+              transform: `translate(${x} ${y}) rotate(${turn})`,
+              d: "M0 -3.4V3.4M-2.9 -1.7L2.9 1.7M-2.9 1.7L2.9 -1.7"
+            }, x))
+          ]
+        }),
+        /* @__PURE__ */ jsx_runtime14.jsx("rect", {
+          width: "100%",
+          height: "100%",
+          fill: `url(#${name})`
+        })
+      ]
+    });
+  }
+  var Snowfall = import_react9.memo(() => /* @__PURE__ */ jsx_runtime14.jsxs("div", {
+    className: "fall",
+    "aria-hidden": "true",
+    children: [
+      /* @__PURE__ */ jsx_runtime14.jsx(Layer, {
+        name: "far",
+        dots: FAR_SNOW
+      }),
+      /* @__PURE__ */ jsx_runtime14.jsx(Layer, {
+        name: "near",
+        dots: NEAR_SNOW,
+        flakes: NEAR_FLAKES
+      })
+    ]
+  }));
+
   // src/ui/components/pill.tsx
-  var jsx_runtime13 = __toESM(require_jsx_runtime(), 1);
+  var jsx_runtime15 = __toESM(require_jsx_runtime(), 1);
   var DRAG_THRESHOLD_PX = 4;
   function Pill({ ref, pos, onPos, onDragMove }) {
     const { panel, sync } = usePanel();
-    const [dragging, setDragging] = import_react8.useState(false);
-    const posRef = import_react8.useRef(pos);
+    const [dragging, setDragging] = import_react10.useState(false);
+    const posRef = import_react10.useRef(pos);
     posRef.current = pos;
-    import_react8.useLayoutEffect(() => {
+    import_react10.useLayoutEffect(() => {
       const el = ref.current;
       if (el === null)
         return;
@@ -14341,7 +14662,7 @@ Error generating stack: ` + x.message + `
       classes.push("in-room");
     if (dragging)
       classes.push("dragging");
-    return /* @__PURE__ */ jsx_runtime13.jsxs("div", {
+    return /* @__PURE__ */ jsx_runtime15.jsxs("div", {
       ref,
       role: "button",
       tabIndex: 0,
@@ -14358,10 +14679,11 @@ Error generating stack: ` + x.message + `
         }
       },
       children: [
-        /* @__PURE__ */ jsx_runtime13.jsx(Face, {
+        /* @__PURE__ */ jsx_runtime15.jsx(Face, {
           alone
         }),
-        /* @__PURE__ */ jsx_runtime13.jsx("span", {
+        panel.festive ? /* @__PURE__ */ jsx_runtime15.jsx(PillSnow, {}) : null,
+        /* @__PURE__ */ jsx_runtime15.jsx("span", {
           className: "dot"
         })
       ]
@@ -14369,7 +14691,7 @@ Error generating stack: ` + x.message + `
   }
 
   // src/ui/store.ts
-  var import_react9 = __toESM(require_react(), 1);
+  var import_react11 = __toESM(require_react(), 1);
 
   class PanelStore {
     #listeners = new Set;
@@ -14388,18 +14710,18 @@ Error generating stack: ` + x.message + `
     }
   }
   function useEngineUpdates(store) {
-    import_react9.useSyncExternalStore(store.subscribe, store.getSnapshot);
+    import_react11.useSyncExternalStore(store.subscribe, store.getSnapshot);
   }
 
   // src/ui/use-idle-hide.ts
-  var import_react10 = __toESM(require_react(), 1);
+  var import_react12 = __toESM(require_react(), 1);
   var IDLE_HIDE_MS = 2600;
   function useIdleHide(isInteracting) {
     const { sync, player, panel } = usePanel();
-    const [hidden, setHidden] = import_react10.useState(false);
-    const interactingRef = import_react10.useRef(isInteracting);
+    const [hidden, setHidden] = import_react12.useState(false);
+    const interactingRef = import_react12.useRef(isInteracting);
     interactingRef.current = isInteracting;
-    import_react10.useEffect(() => {
+    import_react12.useEffect(() => {
       const watching = () => {
         const { state } = sync.view;
         if (state === "together" || state === "catching")
@@ -14451,6 +14773,113 @@ Error generating stack: ` + x.message + `
       };
     }, [sync, player, panel]);
     return hidden;
+  }
+
+  // src/ui/new-year/styles.ts
+  var FPS = 24;
+  var FAR_S = 20;
+  var NEAR_S = 12;
+  var NEW_YEAR_CSS = `
+  .flake {
+    flex: none; width: 24px; height: 24px; margin: 0 -5px 0 -4px; padding: 0; border-radius: 50%; background: none;
+    display: flex; align-items: center; justify-content: center; color: rgba(255, 255, 255, .6);
+  }
+  .flake:hover { background: rgba(255, 255, 255, .16); color: #fff; }
+  .flake svg { transition: rotate .5s cubic-bezier(.3, 1.4, .5, 1); }
+  .flake[aria-pressed="true"] { color: rgba(255, 255, 255, .86); }
+  .flake[aria-pressed="true"] svg { rotate: 60deg; }
+
+  /* Снег лежит на краю снаружи, поэтому панель больше не обрезает то, что внутри. Скругление держит само содержимое. */
+  .festive .panel { overflow: visible; }
+  .festive .panel-body { position: relative; border-radius: inherit; padding-top: 46px; }
+  .snow { position: absolute; pointer-events: none; animation: appear .3s ease-out; }
+  .on-panel { left: 0; top: -18px; width: 330px; height: 32px; z-index: 1; filter: drop-shadow(0 1.5px 2px rgba(20, 16, 60, .32)); }
+  .on-pill { left: -9px; top: -9px; width: 70px; height: 70px; filter: drop-shadow(0 1px 1.5px rgba(20, 20, 60, .35)); }
+
+  .garland { position: absolute; left: 0; top: 0; width: 330px; height: 46px; pointer-events: none; animation: appear .3s ease-out; }
+  .wire { fill: none; stroke: rgba(10, 8, 24, .72); stroke-width: 1.6; }
+  .lamp rect { fill: #0d0a1c; }
+  .lamp circle { opacity: 0; transition: opacity .7s ease-out; }
+  .lamp path { fill: #fff; opacity: .26; transition: fill .5s ease-out, opacity .5s ease-out; }
+  .lamp.lit circle { opacity: 1; }
+  .lamp.lit path { fill: currentColor; opacity: 1; }
+
+  .fall { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
+  .fall svg {
+    position: absolute; left: -30px; top: -${FALL + 30}px; width: 390px; height: calc(100% + ${FALL + 60}px);
+    fill: #fff; stroke: none;
+  }
+  .fall path { fill: none; stroke: #fff; stroke-width: 1; stroke-linecap: round; opacity: .8; }
+  .far { opacity: .42; rotate: 4deg; animation: fall ${FAR_S}s steps(${FAR_S * FPS}) infinite; }
+  .near { opacity: .62; rotate: -3deg; animation: fall ${NEAR_S}s steps(${NEAR_S * FPS}) infinite; }
+  @keyframes fall { to { transform: translateY(${FALL}px); } }
+  .panel:not(.open) .fall svg, .overlay.idle .fall svg { animation-play-state: paused; }
+
+  .snowball { flex: none; width: 24px; height: 24px; margin: 0 -3px 0 -4px; padding: 2px; border-radius: 50%; background: none; }
+  .snowball:hover { background: rgba(255, 255, 255, .17); }
+  .snowball svg { display: block; transition: scale .18s ease-out; }
+  .snowball:hover svg { scale: 1.12; }
+  .snowball:disabled { opacity: 1; background: none; }
+  /* На месте брошенного лепится новый. */
+  .snowball.thrown svg { animation: form ${FORMING_MS}ms ease-out; }
+  @keyframes form { 0%, 14% { scale: 0; } }
+  .flying { position: absolute; right: 11px; top: 14px; pointer-events: none; animation: across .36s linear forwards, gone 0s .36s forwards; }
+  .flying svg { display: block; animation: over .36s linear; }
+  @keyframes across { to { translate: var(--way); } }
+  @keyframes over {
+    0% { animation-timing-function: ease-out; }
+    45% { transform: translateY(-12px) rotate(-90deg); animation-timing-function: ease-in; }
+    100% { transform: rotate(-200deg); }
+  }
+  @keyframes gone { to { visibility: hidden; } }
+  /* Снег на кружке с буквой друга. */
+  .snowed { position: absolute; left: 10px; top: 9px; pointer-events: none; opacity: 0; animation: snowed 1.14s .34s; }
+  .snowed svg { display: block; width: 30px; height: 30px; }
+  @keyframes snowed {
+    0% { opacity: 1; scale: .6; }
+    12% { scale: 1.16; }
+    22% { scale: 1; }
+    55% { opacity: 1; translate: 0 0; }
+    100% { opacity: 0; translate: 0 7px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fall svg, .flying, .flying svg { animation: none; }
+    .flying { visibility: hidden; }
+    .flake svg { transition: none; }
+  }
+`;
+
+  // src/ui/new-year/toggle.tsx
+  var jsx_runtime16 = __toESM(require_jsx_runtime(), 1);
+  var ARM = "M0 0V-6.6M-2 -6L0 -4.2L2 -6";
+  function FestiveToggle() {
+    const { panel } = usePanel();
+    const { festive } = panel;
+    if (festive === null)
+      return null;
+    const label = festive ? words.newYear.off : words.newYear.on;
+    return /* @__PURE__ */ jsx_runtime16.jsx("button", {
+      className: "flake",
+      title: label,
+      "aria-label": label,
+      "aria-pressed": festive,
+      onClick: () => panel.setFestive(!festive),
+      children: /* @__PURE__ */ jsx_runtime16.jsx("svg", {
+        width: "16",
+        height: "16",
+        viewBox: "-8 -8 16 16",
+        fill: "none",
+        stroke: "currentColor",
+        strokeWidth: "1.2",
+        strokeLinecap: "round",
+        strokeLinejoin: "round",
+        "aria-hidden": "true",
+        children: [0, 60, 120, 180, 240, 300].map((turn) => /* @__PURE__ */ jsx_runtime16.jsx("path", {
+          d: ARM,
+          transform: `rotate(${turn})`
+        }, turn))
+      })
+    });
   }
 
   // src/ui/glass/numbers.ts
@@ -14513,7 +14942,7 @@ Error generating stack: ` + x.message + `
   };
 
   // src/ui/glass/use-glass.ts
-  var import_react11 = __toESM(require_react(), 1);
+  var import_react13 = __toESM(require_react(), 1);
 
   // src/shared/platform.ts
   function isGecko() {
@@ -14621,7 +15050,7 @@ Error generating stack: ` + x.message + `
   var made = 0;
   var canBend = () => !isGecko() && CSS.supports("backdrop-filter", "url(#a)");
   function useGlass(target, defs, material, shown) {
-    import_react11.useLayoutEffect(() => {
+    import_react13.useLayoutEffect(() => {
       const el = target.current;
       const svg = defs.current;
       if (!shown || el === null || svg === null || !canBend())
@@ -14686,18 +15115,18 @@ Error generating stack: ` + x.message + `
   }
 
   // src/ui/components/panel-root.tsx
-  var jsx_runtime14 = __toESM(require_jsx_runtime(), 1);
+  var jsx_runtime17 = __toESM(require_jsx_runtime(), 1);
   function PanelRoot() {
     const { tab, panel, logoUrl } = usePanel();
     useEngineUpdates(panel.store);
-    const [pos, setPos] = import_react12.useState(DEFAULT_POS);
-    const [view, setView] = import_react12.useState({ width: 1280, height: 720 });
-    const [panelHeight, setPanelHeight] = import_react12.useState(0);
-    const overlayRef = import_react12.useRef(null);
-    const panelRef = import_react12.useRef(null);
-    const pillRef = import_react12.useRef(null);
-    const lensesRef = import_react12.useRef(null);
-    const dragPos = import_react12.useRef(null);
+    const [pos, setPos] = import_react14.useState(DEFAULT_POS);
+    const [view, setView] = import_react14.useState({ width: 1280, height: 720 });
+    const [panelHeight, setPanelHeight] = import_react14.useState(0);
+    const overlayRef = import_react14.useRef(null);
+    const panelRef = import_react14.useRef(null);
+    const pillRef = import_react14.useRef(null);
+    const lensesRef = import_react14.useRef(null);
+    const dragPos = import_react14.useRef(null);
     const idle = useIdleHide(() => {
       if (dragPos.current !== null)
         return true;
@@ -14717,16 +15146,16 @@ Error generating stack: ` + x.message + `
       summoned: panel.summoned,
       muted: panel.muted
     });
-    import_react12.useEffect(() => {
+    import_react14.useEffect(() => {
       loadPos().then((saved) => {
         setPos(clampPos(saved, window.innerWidth, window.innerHeight));
       });
     }, []);
     useGlass(panelRef, lensesRef, LARGE, visible);
     useGlass(pillRef, lensesRef, SMALL, visible);
-    const boxInputs = import_react12.useRef({ height: panelHeight, view, pos });
+    const boxInputs = import_react14.useRef({ height: panelHeight, view, pos });
     boxInputs.current = { height: panelHeight, view, pos };
-    const applyBox = import_react12.useCallback(() => {
+    const applyBox = import_react14.useCallback(() => {
       const el = panelRef.current;
       if (el === null)
         return;
@@ -14735,13 +15164,13 @@ Error generating stack: ` + x.message + `
       el.style.translate = dragPos.current === null ? "" : panelShift(home, dragPos.current, height, viewport);
       el.style.willChange = dragPos.current === null ? "" : "transform";
     }, []);
-    const onDragMove = import_react12.useCallback((live) => {
+    const onDragMove = import_react14.useCallback((live) => {
       dragPos.current = live;
       if (live !== null)
         applyBox();
     }, [applyBox]);
-    import_react12.useLayoutEffect(applyBox);
-    import_react12.useEffect(() => {
+    import_react14.useLayoutEffect(applyBox);
+    import_react14.useEffect(() => {
       const onResize = () => {
         setView({ width: window.innerWidth, height: window.innerHeight });
         setPos((p) => clampPos(p, window.innerWidth, window.innerHeight));
@@ -14750,7 +15179,7 @@ Error generating stack: ` + x.message + `
       window.addEventListener("resize", onResize, { passive: true });
       return () => window.removeEventListener("resize", onResize);
     }, []);
-    import_react12.useLayoutEffect(() => {
+    import_react14.useLayoutEffect(() => {
       if (!visible)
         return;
       const el = panelRef.current;
@@ -14766,56 +15195,77 @@ Error generating stack: ` + x.message + `
     }, [visible]);
     if (!visible)
       return null;
-    return /* @__PURE__ */ jsx_runtime14.jsxs("div", {
+    const classes = ["overlay"];
+    if (idle)
+      classes.push("idle");
+    if (panel.festive)
+      classes.push("festive");
+    return /* @__PURE__ */ jsx_runtime17.jsxs("div", {
       ref: overlayRef,
-      className: idle ? "overlay idle" : "overlay",
+      className: classes.join(" "),
       children: [
-        /* @__PURE__ */ jsx_runtime14.jsx("style", {
+        /* @__PURE__ */ jsx_runtime17.jsx("style", {
           children: PANEL_CSS
         }),
-        /* @__PURE__ */ jsx_runtime14.jsx("svg", {
+        panel.festive === null ? null : /* @__PURE__ */ jsx_runtime17.jsx("style", {
+          children: NEW_YEAR_CSS
+        }),
+        /* @__PURE__ */ jsx_runtime17.jsx("svg", {
           ref: lensesRef,
           className: "lenses",
           "aria-hidden": "true"
         }),
-        /* @__PURE__ */ jsx_runtime14.jsx(Pill, {
+        /* @__PURE__ */ jsx_runtime17.jsx(Pill, {
           ref: pillRef,
           pos,
           onPos: setPos,
           onDragMove
         }),
-        /* @__PURE__ */ jsx_runtime14.jsxs("div", {
+        /* @__PURE__ */ jsx_runtime17.jsxs("div", {
           ref: panelRef,
           className: panel.collapsed ? "panel glass" : "panel glass open",
           children: [
-            /* @__PURE__ */ jsx_runtime14.jsxs("div", {
+            panel.festive ? /* @__PURE__ */ jsx_runtime17.jsxs(jsx_runtime17.Fragment, {
+              children: [
+                /* @__PURE__ */ jsx_runtime17.jsx(Snowfall, {}),
+                /* @__PURE__ */ jsx_runtime17.jsx(PanelSnow, {})
+              ]
+            }) : null,
+            /* @__PURE__ */ jsx_runtime17.jsxs("div", {
               className: panel.dialog === null ? "panel-body" : "panel-body asking",
               children: [
-                /* @__PURE__ */ jsx_runtime14.jsxs("div", {
+                panel.festive ? /* @__PURE__ */ jsx_runtime17.jsx(Garland, {}) : null,
+                /* @__PURE__ */ jsx_runtime17.jsxs("div", {
                   className: "head",
                   children: [
-                    /* @__PURE__ */ jsx_runtime14.jsx("img", {
+                    /* @__PURE__ */ jsx_runtime17.jsx("img", {
                       src: logoUrl,
                       alt: ""
                     }),
-                    /* @__PURE__ */ jsx_runtime14.jsx("b", {
-                      children: "Mirix Together"
+                    /* @__PURE__ */ jsx_runtime17.jsxs("span", {
+                      className: "title",
+                      children: [
+                        /* @__PURE__ */ jsx_runtime17.jsx("b", {
+                          children: "Mirix Together"
+                        }),
+                        /* @__PURE__ */ jsx_runtime17.jsx("span", {
+                          className: "ver",
+                          children: BUILD_VERSION
+                        })
+                      ]
                     }),
-                    /* @__PURE__ */ jsx_runtime14.jsx("span", {
-                      className: "ver",
-                      children: BUILD_VERSION
-                    }),
-                    /* @__PURE__ */ jsx_runtime14.jsx("span", {
+                    /* @__PURE__ */ jsx_runtime17.jsx("span", {
                       className: "status",
                       children: panel.statusText
-                    })
+                    }),
+                    /* @__PURE__ */ jsx_runtime17.jsx(FestiveToggle, {})
                   ]
                 }),
-                /* @__PURE__ */ jsx_runtime14.jsx(Notices, {}),
-                panel.joined ? /* @__PURE__ */ jsx_runtime14.jsx(RoomView, {}) : /* @__PURE__ */ jsx_runtime14.jsx(JoinView, {})
+                /* @__PURE__ */ jsx_runtime17.jsx(Notices, {}),
+                panel.joined ? /* @__PURE__ */ jsx_runtime17.jsx(RoomView, {}) : /* @__PURE__ */ jsx_runtime17.jsx(JoinView, {})
               ]
             }),
-            /* @__PURE__ */ jsx_runtime14.jsx(ConfirmDialog, {})
+            /* @__PURE__ */ jsx_runtime17.jsx(ConfirmDialog, {})
           ]
         })
       ]
@@ -14880,14 +15330,144 @@ Error generating stack: ` + x.message + `
     requestAnimationFrame(() => requestAnimationFrame(() => stage.remove()));
   }
 
+  // src/ui/new-year/season.ts
+  var KEY2 = "newYear";
+  function isSeason(now = new Date) {
+    const day = (now.getMonth() + 1) * 100 + now.getDate();
+    return day >= 1215 || day <= 114;
+  }
+  async function loadFestive() {
+    try {
+      const stored = await chrome.storage.local.get(KEY2);
+      return stored[KEY2] !== false;
+    } catch {
+      return true;
+    }
+  }
+  function saveFestive(on) {
+    try {
+      chrome.storage.local.set({ [KEY2]: on }).catch(() => {});
+    } catch {}
+  }
+
+  // src/ui/new-year/splash.ts
+  var NS = "http://www.w3.org/2000/svg";
+  var TURN = Math.PI * 2;
+  var AT_ONCE = 5;
+  var FLIGHT_MS = 320;
+  var MELT_AFTER_MS = 1700;
+  var MELT_MS = 900;
+  var CSS2 = `
+  :host { all: initial; position: fixed; inset: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
+  .hit { position: absolute; }
+  svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .from {
+    position: absolute; left: 50%; top: 94%; translate: -50% 0; padding: 9px 16px; border-radius: 19px;
+    background: rgba(38, 26, 66, .93); box-shadow: inset 0 .5px 0 rgba(255, 255, 255, .4), 0 6px 20px rgba(0, 0, 0, .25);
+    color: #fff; font: 500 14px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', Roboto, sans-serif;
+    white-space: nowrap; max-width: 90vw; overflow: hidden; text-overflow: ellipsis; -webkit-font-smoothing: antialiased;
+  }
+`;
+  var sheet = null;
+  var made2 = 0;
+  var between = (from, to) => from + Math.random() * (to - from);
+  function svg(tag, attributes, ...children) {
+    const el = document.createElementNS(NS, tag);
+    for (const [name, value] of Object.entries(attributes))
+      el.setAttribute(name, String(value));
+    el.append(...children);
+    return el;
+  }
+  function specks(count, distance, radius, more = () => ({})) {
+    return Array.from({ length: count }, (_, i) => {
+      const angle = (i + between(-0.4, 0.4)) / count * TURN;
+      const far = distance();
+      return svg("circle", { cx: Math.cos(angle) * far, cy: Math.sin(angle) * far, r: radius(), ...more() });
+    });
+  }
+  function ball() {
+    made2 += 1;
+    const id = (name) => `${name}-${made2}`;
+    const lumps = [svg("circle", { r: 92 }), ...specks(21, () => between(85, 94), () => between(13, 26))];
+    const face = (x, y) => svg("g", { transform: `translate(${x} ${y}) rotate(-9) scale(1.12) translate(-50 -47)` }, ...[ME, FRIEND, MOUTH].map((d) => svg("path", { d })));
+    const around = { x: -200, y: -200, width: 400, height: 400, maskUnits: "userSpaceOnUse" };
+    const all = { x: -200, y: -200, width: 400, height: 400, fill: "#fff" };
+    const snow = svg("radialGradient", { id: id("light"), gradientUnits: "userSpaceOnUse", cx: -26, cy: -34, r: 150 }, ...[[".3", "#fff"], [".78", "#e4eefb"], ["1", "#c9dbf4"]].map(([offset, color]) => svg("stop", { offset, "stop-color": color })));
+    return svg("svg", { viewBox: "-150 -150 300 300" }, svg("defs", {}, snow, svg("filter", { id: id("shade"), x: "-20%", y: "-20%", width: "140%", height: "150%" }, svg("feDropShadow", { dx: 0, dy: 5, stdDeviation: 7, "flood-color": "#160f3a", "flood-opacity": 0.34 })), svg("clipPath", { id: id("lump") }, ...lumps.map((lump) => lump.cloneNode())), svg("mask", { id: id("deep"), ...around }, svg("rect", all), face(0, 0)), svg("mask", { id: id("top"), ...around }, svg("rect", all), face(1.6, 4.5))), svg("g", { filter: `url(#${id("shade")})` }, svg("g", { mask: `url(#${id("deep")})` }, svg("g", { fill: "#b4c9ea", transform: "translate(1.5 5)" }, ...lumps.map((lump) => lump.cloneNode()))), svg("g", { mask: `url(#${id("top")})` }, svg("g", { fill: `url(#${id("light")})` }, ...lumps), svg("g", { fill: "#cddef6", "clip-path": `url(#${id("lump")})` }, ...specks(30, () => Math.sqrt(Math.random()) * 92, () => between(2, 8), () => ({ opacity: between(0.25, 0.65) }))))));
+  }
+  function crumbs() {
+    return svg("svg", { viewBox: "-150 -150 300 300" }, svg("g", { fill: "#eef5ff" }, ...specks(90, () => between(98, 118) + Math.random() ** 2 * 62, () => between(0.6, 3.4), () => ({ opacity: between(0.45, 1) }))), ...specks(9, () => between(118, 150), () => between(3.5, 8.5)).flatMap((lump) => {
+      const [x, y, r] = ["cx", "cy", "r"].map((name) => Number(lump.getAttribute(name)));
+      lump.setAttribute("fill", "#dbe8fa");
+      return [lump, svg("circle", { cx: x + r * between(0.5, 0.9), cy: y + r * between(-0.8, 0.8), r: r * between(0.5, 0.9), fill: "#dbe8fa" })];
+    }));
+  }
+  function unfold() {
+    if (sheet === null) {
+      const host = document.createElement("div");
+      host.popover = "manual";
+      const root = host.attachShadow({ mode: "closed" });
+      const style = document.createElement("style");
+      style.textContent = CSS2;
+      root.append(style);
+      document.documentElement.append(host);
+      sheet = { host, root };
+    } else {
+      sheet.host.hidePopover();
+    }
+    sheet.host.showPopover();
+    return sheet.root;
+  }
+  function splash(name) {
+    if (document.hidden || sheet !== null && sheet.root.querySelectorAll(".hit").length >= AT_ONCE)
+      return;
+    const root = unfold();
+    const [width, height] = [innerWidth, innerHeight];
+    const size = Math.min(Math.max(Math.min(width, height) * 0.56, 190), 460);
+    const [x, y] = [width * between(0.3, 0.7), height * between(0.3, 0.52)];
+    const hit = document.createElement("div");
+    hit.className = "hit";
+    hit.style.cssText = `left: ${x - size / 2}px; top: ${y - size / 2}px; width: ${size}px; height: ${size}px;`;
+    const from = document.createElement("div");
+    from.className = "from";
+    from.textContent = words.newYear.hit(name || words.guest);
+    const [lump, dust] = [ball(), crumbs()];
+    hit.append(dust, lump, from);
+    root.append(hit);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      hit.animate({ opacity: [0, 1] }, 200);
+    } else {
+      const flight = { duration: FLIGHT_MS, fill: "backwards" };
+      const side = Math.random() < 0.5 ? -1 : 1;
+      lump.animate({ translate: [`${side * width * 0.3}px ${height * 0.34}px`, "0 0"] }, { ...flight, easing: "cubic-bezier(.3, .5, .6, 1)" });
+      lump.animate({ scale: [0.06, 1.12], rotate: [`${side * 200}deg`, "0deg"] }, { ...flight, easing: "cubic-bezier(.5, .1, .9, .6)" });
+      const landed = { delay: FLIGHT_MS, fill: "backwards" };
+      lump.animate({ scale: ["1.12", "1.07 .92", "1"] }, { delay: FLIGHT_MS, duration: 220, easing: "ease-out" });
+      dust.animate({ scale: [0.5, 1], opacity: [0, 1, 1] }, { ...landed, duration: 340, easing: "cubic-bezier(.1, .8, .3, 1)" });
+      from.animate({ opacity: [0, 1], transform: ["translateY(-8px)", "none"] }, { ...landed, duration: 240, easing: "ease-out" });
+      dust.animate({ translate: ["0 0", `0 ${size * 0.16}px`] }, { delay: MELT_AFTER_MS, duration: MELT_MS, easing: "ease-in" });
+      from.animate({ opacity: [1, 0] }, { delay: MELT_AFTER_MS - 200, duration: 250, fill: "forwards" });
+      lump.animate({ transform: ["none", `translateY(${size * 0.13}px) scale(.97, 1.09)`] }, { delay: MELT_AFTER_MS, duration: MELT_MS, easing: "ease-in" });
+    }
+    hit.animate({ opacity: [1, 1, 0] }, { delay: MELT_AFTER_MS, duration: MELT_MS, fill: "forwards" }).onfinish = () => {
+      hit.remove();
+      if (root.querySelector(".hit") !== null)
+        return;
+      sheet?.host.remove();
+      sheet = null;
+    };
+  }
+
   // src/ui/mount.tsx
-  var jsx_runtime15 = __toESM(require_jsx_runtime(), 1);
+  var jsx_runtime18 = __toESM(require_jsx_runtime(), 1);
   var TICK_MS2 = 250;
 
   class PanelController {
     collapsed = true;
     summoned = false;
     muted = null;
+    festive = null;
+    target = null;
     dialog = null;
     name = words.guest;
     store = new PanelStore;
@@ -14931,11 +15511,17 @@ Error generating stack: ` + x.message + `
           requestIdleCallback(() => warmUp(shadow), { timeout: 1500 });
       });
       this.#loadName();
+      if (isSeason())
+        loadFestive().then((on) => this.#dress(on));
+      this.#stops.push(parts.sync.onSnowball((from) => {
+        if (this.festive)
+          splash(from);
+      }));
       const deps = { ...parts, panel: this, logoUrl: chrome.runtime.getURL("icons/icon128.png") };
       this.#root = import_client.createRoot(shadow);
-      this.#root.render(/* @__PURE__ */ jsx_runtime15.jsx(PanelContext, {
+      this.#root.render(/* @__PURE__ */ jsx_runtime18.jsx(PanelContext, {
         value: deps,
-        children: /* @__PURE__ */ jsx_runtime15.jsx(PanelRoot, {})
+        children: /* @__PURE__ */ jsx_runtime18.jsx(PanelRoot, {})
       }));
     }
     mount() {
@@ -15019,6 +15605,17 @@ Error generating stack: ` + x.message + `
     kick(id) {
       this.#ask(this.#parts.sync.kick(id));
     }
+    throwSnowball(id) {
+      if (this.target !== null)
+        return;
+      this.target = id;
+      setTimeout(() => {
+        this.target = null;
+        this.render();
+      }, FORMING_MS);
+      this.#parts.sync.throwSnowball(id);
+      this.render();
+    }
     share() {
       this.#ask(this.#parts.sync.share());
     }
@@ -15071,6 +15668,10 @@ Error generating stack: ` + x.message + `
       saveMuted(false);
       this.render();
     }
+    setFestive(on) {
+      saveFestive(on);
+      this.#dress(on);
+    }
     onActivity(fn) {
       this.#activityListeners.add(fn);
       return () => {
@@ -15087,6 +15688,11 @@ Error generating stack: ` + x.message + `
       if (!this.collapsed)
         dropLensIfSlowAtRest(this.#host);
       this.store.emit();
+    }
+    #dress(on) {
+      this.festive = on;
+      this.#parts.sync.showSnowballs(on);
+      this.render();
     }
     #onView() {
       this.#viewAt = performance.now();

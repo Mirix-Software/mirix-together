@@ -23,7 +23,7 @@ CJS wrappers in `dist/content.js`.
 
 ```
 bun install --frozen-lockfile
-bun run build.ts --release 3.1.0 --firefox
+bun run build.ts --release 3.1.1 --firefox
 ```
 
 This writes two directories:
@@ -35,7 +35,7 @@ This writes two directories:
 The submitted package is exactly the contents of `firefox/`, zipped:
 
 ```
-cd firefox && zip -r ../mirix-together-3.1.0-firefox.zip manifest.json dist icons _locales
+cd firefox && zip -r ../mirix-together-3.1.1-firefox.zip manifest.json dist icons _locales
 ```
 
 ## Verifying the build matches the sources
