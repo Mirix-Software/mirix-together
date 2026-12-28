@@ -1,23 +1,65 @@
 // Наряд панели и кнопки: снег на краях, гирлянда под ним и снегопад за текстом. На нажатия ничего из этого не отвечает.
-import { memo } from 'react';
+import { memo, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { usePanel } from '../context';
-import { FALL, FAR_SNOW, HOOKS, LAMPS, NEAR_FLAKES, NEAR_SNOW, PANEL_SNOW, PILL_SNOW, WIRE } from './shapes';
+import { LyingSnow } from './lying-snow';
+import { HOOKS, LAMPS, PANEL_SNOW, PILL_SNOW, WIRE } from './shapes';
+import { flat, round } from './snow-stages';
+import { snowfall } from './snowfall';
+import type { Edge } from './snow-stages';
 import type { ReactElement } from 'react';
 
-function Snow({ id, box, d }: { id: string; box: string; d: string }): ReactElement {
+interface Drift {
+  id: string;
+  box: string;
+  edge: Edge;
+  // Где снег белый и где он голубеет до конца, сверху вниз.
+  light: readonly [number, number];
+  // Лежит на кнопке. Её коснулись, и он падает весь.
+  small?: boolean;
+}
+const ON_PANEL: Drift = { id: 'on-panel', box: '0 -18 330 32', edge: flat(PANEL_SNOW, 330, 26), light: [-12, 10] };
+const ON_PILL: Drift = { id: 'on-pill', box: '-35 -35 70 70', edge: round(PILL_SNOW, 26), light: [-29, -8], small: true };
+
+// Просят ли в системе поменьше движения.
+function useCalm(): boolean {
+  const [query] = useState(() => matchMedia('(prefers-reduced-motion: reduce)'));
+  return useSyncExternalStore((changed) => {
+    query.addEventListener('change', changed);
+    return () => query.removeEventListener('change', changed);
+  }, () => query.matches);
+}
+
+// shown - видно ли сейчас накладку. Пока её нет, снег не работает.
+function Snow({ id, box, edge, light, small = false, shown }: Drift & { shown: boolean }): ReactElement {
+  const svg = useRef<SVGSVGElement>(null);
+  const grains = useRef<HTMLCanvasElement>(null);
+  const snow = useRef<LyingSnow>(null);
+  const calm = useCalm();
+
+  useEffect(() => {
+    const el = svg.current!;
+    const lying = new LyingSnow(el, grains.current!, edge, small ? el.parentElement : null);
+    snow.current = lying;
+    return () => lying.destroy();
+  }, [edge, small]);
+  useEffect(() => snow.current?.show(shown, calm), [shown, calm]);
+
   return (
-    <svg className={`snow ${id}`} viewBox={box} aria-hidden="true">
-      <linearGradient id={id} x2="0" y2="1">
-        <stop offset=".15" stopColor="#fff" />
-        <stop offset="1" stopColor="#cfdff5" />
-      </linearGradient>
-      <path d={d} fill={`url(#${id})`} />
-    </svg>
+    <>
+      <svg ref={svg} className={`snow ${id}`} viewBox={box} aria-hidden="true">
+        <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={light[0]} y2={light[1]}>
+          <stop stopColor="#fff" />
+          <stop offset="1" stopColor="#cfdff5" />
+        </linearGradient>
+        <path fill={`url(#${id})`} />
+      </svg>
+      <canvas ref={grains} className={`grains from-${id}`} width="0" height="0" aria-hidden="true" />
+    </>
   );
 }
 
-export const PanelSnow = memo(() => <Snow id="on-panel" box="0 -18 330 32" d={PANEL_SNOW} />);
-export const PillSnow = memo(() => <Snow id="on-pill" box="-35 -35 70 70" d={PILL_SNOW} />);
+export const PanelSnow = memo(({ shown }: { shown: boolean }) => <Snow {...ON_PANEL} shown={shown} />);
+export const PillSnow = memo(({ shown }: { shown: boolean }) => <Snow {...ON_PILL} shown={shown} />);
 
 // Горят лампочки тех, кто сейчас в комнате. Зашёл друг, загорелась ещё одна. Вне комнаты горят все.
 export function Garland(): ReactElement {
@@ -48,27 +90,25 @@ export function Garland(): ReactElement {
   );
 }
 
-function Layer({ name, dots, flakes = [] }: {
-  name: string;
-  dots: ReadonlyArray<readonly [number, number, number]>;
-  flakes?: ReadonlyArray<readonly [number, number, number]>;
-}): ReactElement {
-  return (
-    <svg className={name}>
-      <pattern id={name} width="370" height={FALL} patternUnits="userSpaceOnUse">
-        {dots.map(([x, y, r]) => <circle key={x} cx={x} cy={y} r={r} />)}
-        {flakes.map(([x, y, turn]) => (
-          <path key={x} transform={`translate(${x} ${y}) rotate(${turn})`} d="M0 -3.4V3.4M-2.9 -1.7L2.9 1.7M-2.9 1.7L2.9 -1.7" />
-        ))}
-      </pattern>
-      <rect width="100%" height="100%" fill={`url(#${name})`} />
-    </svg>
-  );
-}
+// Движется обёртка, а не сам рисунок. Поворот и сдвиг svg Chrome видеокарте не отдаёт и считает на странице.
+//
+// Движения не в стилях по той же причине. React слушает animationiteration, и на каждом круге каждого хлопья Chrome
+// будил бы страницу ради этого события. У animate таких событий нет.
+export const Snowfall = memo(({ shown }: { shown: boolean }) => {
+  const [flakes] = useState(snowfall);
+  const sky = useRef<HTMLDivElement>(null);
+  const moves = useRef<Animation[]>([]);
+  const calm = useCalm();
 
-export const Snowfall = memo(() => (
-  <div className="fall" aria-hidden="true">
-    <Layer name="far" dots={FAR_SNOW} />
-    <Layer name="near" dots={NEAR_SNOW} flakes={NEAR_FLAKES} />
-  </div>
-));
+  useEffect(() => {
+    moves.current = flakes.flatMap((flake, i) => flake.moves.map((move) => sky.current!.children[i]!.animate(...move)));
+    return () => moves.current.forEach((move) => move.cancel());
+  }, [flakes]);
+  useEffect(() => moves.current.forEach((move) => (shown && !calm ? move.play() : move.pause())), [shown, calm]);
+
+  return (
+    <div ref={sky} className="fall" aria-hidden="true">
+      {flakes.map(({ d, box, style }, i) => <i key={i} style={style}><svg viewBox={box}><path d={d} /></svg></i>)}
+    </div>
+  );
+});

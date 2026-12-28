@@ -1,10 +1,6 @@
 // Стили новогоднего вида. Идут следом за PANEL_CSS и действуют, только пока у накладки есть класс festive.
-import { FALL, FORMING_MS } from './shapes';
-
-// Снег идёт рывками по 24 в секунду. Глазу всё равно, а видеокарте не нужно на каждый кадр заново размывать видео.
-const FPS = 24;
-const FAR_S = 20;
-const NEAR_S = 12;
+import { ABOVE, ASIDE, BELOW } from './lying-snow';
+import { FORMING_MS } from './shapes';
 
 export const NEW_YEAR_CSS = `
   .flake {
@@ -22,6 +18,11 @@ export const NEW_YEAR_CSS = `
   .snow { position: absolute; pointer-events: none; animation: appear .3s ease-out; }
   .on-panel { left: 0; top: -18px; width: 330px; height: 32px; z-index: 1; filter: drop-shadow(0 1.5px 2px rgba(20, 16, 60, .32)); }
   .on-pill { left: -9px; top: -9px; width: 70px; height: 70px; filter: drop-shadow(0 1px 1.5px rgba(20, 20, 60, .35)); }
+  /* Крупинки, которые смели с края. Лист под них есть, только пока они летят. */
+  .grains { position: absolute; pointer-events: none; height: ${ABOVE + BELOW}px; z-index: 1; }
+  .grains[width="0"] { display: none; }
+  .from-on-panel { left: ${-ASIDE}px; top: ${-18 - ABOVE}px; width: ${330 + 2 * ASIDE}px; }
+  .from-on-pill { left: ${-9 - ASIDE}px; top: ${-9 - ABOVE}px; width: ${70 + 2 * ASIDE}px; }
 
   .garland { position: absolute; left: 0; top: 0; width: 330px; height: 46px; pointer-events: none; animation: appear .3s ease-out; }
   .wire { fill: none; stroke: rgba(10, 8, 24, .72); stroke-width: 1.6; }
@@ -31,16 +32,9 @@ export const NEW_YEAR_CSS = `
   .lamp.lit circle { opacity: 1; }
   .lamp.lit path { fill: currentColor; opacity: 1; }
 
-  .fall { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
-  .fall svg {
-    position: absolute; left: -30px; top: -${FALL + 30}px; width: 390px; height: calc(100% + ${FALL + 60}px);
-    fill: #fff; stroke: none;
-  }
-  .fall path { fill: none; stroke: #fff; stroke-width: 1; stroke-linecap: round; opacity: .8; }
-  .far { opacity: .42; rotate: 4deg; animation: fall ${FAR_S}s steps(${FAR_S * FPS}) infinite; }
-  .near { opacity: .62; rotate: -3deg; animation: fall ${NEAR_S}s steps(${NEAR_S * FPS}) infinite; }
-  @keyframes fall { to { transform: translateY(${FALL}px); } }
-  .panel:not(.open) .fall svg, .overlay.idle .fall svg { animation-play-state: paused; }
+  .fall { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; opacity: .8; }
+  .fall i { position: absolute; }
+  .fall svg { display: block; fill: #f0f6ff; }
 
   .snowball { flex: none; width: 24px; height: 24px; margin: 0 -3px 0 -4px; padding: 2px; border-radius: 50%; background: none; }
   .snowball:hover { background: rgba(255, 255, 255, .17); }
@@ -70,7 +64,7 @@ export const NEW_YEAR_CSS = `
     100% { opacity: 0; translate: 0 7px; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .fall svg, .flying, .flying svg { animation: none; }
+    .flying, .flying svg { animation: none; }
     .flying { visibility: hidden; }
     .flake svg { transition: none; }
   }
