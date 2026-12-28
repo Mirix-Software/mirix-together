@@ -45,6 +45,8 @@ const DRAG_THRESHOLD_PX = 4;
 interface Props {
   ref: RefObject<HTMLDivElement | null>;
   pos: PillPos;
+  // Накладка спряталась вместе с кнопками плеера.
+  idle: boolean;
   onPos: (pos: PillPos) => void;
   // Панель обязана ехать вместе с пилюлей. Отдаём ей живую позицию, а не
   // сдвиг: край панели надо пересчитывать на каждом кадре, иначе у края экрана
@@ -52,7 +54,7 @@ interface Props {
   onDragMove: (live: PillPos | null) => void;
 }
 
-export function Pill({ ref, pos, onPos, onDragMove }: Props): ReactElement {
+export function Pill({ ref, pos, idle, onPos, onDragMove }: Props): ReactElement {
   const { panel, sync } = usePanel();
   const [dragging, setDragging] = useState(false);
   // Ссылка нужна обработчикам мыши: они живут вне рендера и должны видеть
@@ -205,7 +207,7 @@ export function Pill({ ref, pos, onPos, onDragMove }: Props): ReactElement {
       }}
     >
       <Face alone={alone} />
-      {panel.festive ? <PillSnow /> : null}
+      {panel.festive ? <PillSnow shown={!idle} /> : null}
       <span className="dot" />
     </div>
   );

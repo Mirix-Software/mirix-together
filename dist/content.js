@@ -14369,6 +14369,371 @@ Error generating stack: ` + x.message + `
   // src/ui/new-year/decor.tsx
   var import_react9 = __toESM(require_react(), 1);
 
+  // src/ui/new-year/snow-stages.ts
+  var PLACES = 2;
+  var UNEVEN = 0.3;
+  var DRIPS = 0.2;
+  var OVERLAP = 0.4;
+  var PARTS2 = 24;
+  var clamp = (value, low, high) => Math.min(Math.max(value, low), high);
+  var flat = (d, width, radius) => ({
+    d,
+    along: (point) => point,
+    back: (place) => place,
+    ground: (along) => radius - Math.sqrt(radius ** 2 - Math.max(radius - along, radius - (width - along), 0) ** 2)
+  });
+  var round2 = (d, radius) => ({
+    d,
+    along: ([x, y]) => [Math.atan2(y, x) * radius, radius - Math.hypot(x, y)],
+    back: ([along, down]) => [Math.cos(along / radius) * (radius - down), Math.sin(along / radius) * (radius - down)],
+    ground: () => 0
+  });
+  function noise(x, kind) {
+    const first = Math.floor(x);
+    const part = x - first;
+    const height = (number) => {
+      let d = Math.imul(number + Math.imul(kind, 7919) ^ 2654435769, 2246822507);
+      d = Math.imul(d ^ d >>> 13, 3266489909);
+      return ((d ^ d >>> 16) >>> 8) / 2 ** 24;
+    };
+    const here = height(first);
+    return (here + (height(first + 1) - here) * part * part * (3 - 2 * part)) * 2 - 1;
+  }
+  function trace(d) {
+    const numbers = (d.match(/-?[\d.]+/g) ?? []).map(Number);
+    const points = [[numbers[0], numbers[1]]];
+    for (let i = 2;i < numbers.length; i += 6) {
+      const [x0, y0] = points.at(-1);
+      const [x1, y1, x2, y2, x3, y3] = numbers.slice(i, i + 6);
+      for (let part = 1;part <= PARTS2; part++) {
+        const t = part / PARTS2;
+        const u = 1 - t;
+        const [a, b, c, e] = [u ** 3, 3 * u * u * t, 3 * u * t * t, t ** 3];
+        points.push([a * x0 + b * x1 + c * x2 + e * x3, a * y0 + b * y1 + c * y2 + e * y3]);
+      }
+    }
+    return points;
+  }
+
+  class SnowStages {
+    columns;
+    lowest;
+    #edge;
+    #start;
+    #step;
+    #deepest;
+    constructor(edge) {
+      this.#edge = edge;
+      const points = trace(edge.d).map(edge.along);
+      const [start, end] = [Math.min(...points.map(([along]) => along)), Math.max(...points.map(([along]) => along))];
+      const count = Math.round((end - start) * PLACES) + 1;
+      const step = (end - start) / (count - 1);
+      const place = (along) => (along - start) / step;
+      const hill = clamp((end - start) / 7, 9, 64);
+      const [crests, feet] = [new Array(count).fill(Infinity), new Array(count).fill(-Infinity)];
+      points.forEach(([a, high], i) => {
+        const [b, low] = points[(i + 1) % points.length];
+        const [from, to] = [place(a), place(b)];
+        for (let at = Math.ceil(Math.min(from, to) - 0.000001);at <= Math.floor(Math.max(from, to) + 0.000001); at++) {
+          const down = high + (low - high) * clamp((at - from) / (to - from) || 0, 0, 1);
+          crests[at] = Math.min(crests[at], down);
+          feet[at] = Math.max(feet[at], down);
+        }
+      });
+      this.#start = start;
+      this.#step = step;
+      this.columns = crests.map((crest, i) => {
+        const [p, foot] = [i * step, feet[i]];
+        const along = start + p;
+        return {
+          along,
+          crest,
+          foot,
+          ground: clamp(edge.ground(along) + OVERLAP, crest, foot),
+          uneven: clamp(0.78 * noise(p / hill, 0) + 0.4 * noise(p / (hill * 0.37), 1), -1, 1) * UNEVEN
+        };
+      });
+      this.#deepest = Math.max(...this.columns.map(({ foot, ground }) => foot - ground));
+      this.lowest = Math.max(...feet);
+    }
+    find(point) {
+      const [along, down] = this.#edge.along(point);
+      return [(along - this.#start) / this.#step, down];
+    }
+    inside(at, part) {
+      const { along, crest, ground } = this.columns[at];
+      return this.#edge.back([along, ground - (ground - crest) * part]);
+    }
+    outline(depths) {
+      const [top, bottom] = [[], []];
+      const dot = (along, down) => {
+        const [x, y] = this.#edge.back([along, down]);
+        return `${x.toFixed(2)} ${y.toFixed(2)}`;
+      };
+      this.columns.forEach(({ along, crest, ground, foot, uneven }, i) => {
+        const depth = depths[i];
+        const behind = this.#deepest * (1 - Math.max((depth - DRIPS) / (1 - DRIPS), 0));
+        top.push(dot(along, ground - (ground - crest) * (depth + uneven * depth * (1 - depth))));
+        bottom.push(dot(along, ground + Math.max(foot - ground - behind, 0)));
+      });
+      return `M${top.join("L")}L${bottom.reverse().join("L")}Z`;
+    }
+  }
+
+  // src/ui/new-year/pile.ts
+  var GROW_S = 14;
+  var SLIDE = 3;
+  var BRUSH = 18;
+  var BARE = 0.3;
+  var REACH = 3;
+  var ALIKE = 1 / 112;
+  var UNSEEN = 1 / 200;
+  var MOST_GRAINS = 240;
+  var SNOW_OF_A_GRAIN = 5;
+  var CROWDED = 4;
+  var GRAVITY = 300;
+  var PUSH = 0.16;
+  var FASTEST_PUSH = 90;
+  var clamp2 = (value, low, high) => Math.min(Math.max(value, low), high);
+  var missing = (depth) => Math.sqrt(Math.max(1 - depth, 0));
+  var pushed = (way, time) => clamp2(way / Math.max(time, 1 / 240) * PUSH, -FASTEST_PUSH, FASTEST_PUSH);
+
+  class Pile {
+    depths;
+    grains = [];
+    #stages;
+    constructor(stages) {
+      this.#stages = stages;
+      this.depths = new Float32Array(stages.columns.length);
+    }
+    get full() {
+      return this.depths.every((depth) => depth >= 1);
+    }
+    fill() {
+      this.depths.fill(1);
+      this.grains = [];
+    }
+    grow(time) {
+      const part = time / GROW_S;
+      this.depths.forEach((depth, i) => {
+        this.depths[i] = 1 - Math.max(missing(depth) - part, 0) ** 2;
+      });
+      this.#slide(time);
+    }
+    wait() {
+      const { depths } = this;
+      let [fastest, longest] = [0, 0];
+      depths.forEach((here, i) => {
+        const slides = SLIDE * PLACES ** 2 * ((depths[i - 1] ?? here) + (depths[i + 1] ?? here) - 2 * here);
+        fastest = Math.max(fastest, Math.abs(2 / GROW_S * missing(here) + slides));
+        longest = Math.max(longest, missing(here));
+      });
+      return Math.min(UNSEEN / fastest, longest * GROW_S);
+    }
+    fall(time) {
+      for (const grain of this.grains) {
+        grain.vy += GRAVITY * time;
+        grain.x += grain.vx * time;
+        grain.y += grain.vy * time;
+        grain.alpha -= grain.fades * time;
+      }
+      this.grains = this.grains.filter(({ alpha }) => alpha > 0);
+    }
+    sweep(from, to, time) {
+      const [wayX, wayY] = [to[0] - from[0], to[1] - from[1]];
+      const push = [pushed(wayX, time), pushed(wayY, time)];
+      const steps = clamp2(Math.ceil(Math.hypot(wayX, wayY) / 3), 1, 2000);
+      const brush = BRUSH * PLACES;
+      let swept = false;
+      for (let step = 1;step <= steps; step++) {
+        const [middle, down] = this.#stages.find([from[0] + wayX * step / steps, from[1] + wayY * step / steps]);
+        if (down > this.#stages.lowest || !this.#touches(middle, down, brush))
+          continue;
+        const taken = this.#take(push, Math.ceil(middle - brush), Math.floor(middle + brush), (at) => {
+          const part = clamp2((Math.abs(at - middle) / brush - BARE) / (1 - BARE), 0, 1);
+          return part * part * (3 - 2 * part);
+        });
+        swept ||= taken;
+      }
+      return swept;
+    }
+    drop(way, time) {
+      return this.#take([pushed(way, time), 0], 0, this.depths.length - 1, () => 0);
+    }
+    #touches(middle, down, brush) {
+      return [-0.8, 0, 0.8].some((side) => {
+        const at = Math.round(middle + side * brush);
+        const depth = this.depths[at] ?? 0;
+        if (depth === 0)
+          return false;
+        const { crest, ground } = this.#stages.columns[at];
+        return down >= ground - (ground - crest) * depth - REACH;
+      });
+    }
+    #take(push, first, last, keep) {
+      const { depths, grains } = this;
+      const { columns } = this.#stages;
+      let [loose, taken] = [0, false];
+      for (let at = Math.max(first, 0);at <= Math.min(last, depths.length - 1); at++) {
+        const depth = depths[at];
+        const left = Math.min(depth, keep(at));
+        if (depth === 0 || left > 0 && depth - left < ALIKE)
+          continue;
+        depths[at] = left;
+        taken = true;
+        loose += (depth - left) * (columns[at].ground - columns[at].crest) / PLACES;
+        while (grains.length < MOST_GRAINS) {
+          const price = SNOW_OF_A_GRAIN * (1 + (CROWDED - 1) * grains.length / MOST_GRAINS);
+          if (loose <= price * Math.random() * 2)
+            break;
+          loose -= price;
+          const [x, y] = this.#stages.inside(at, left + (depth - left) * Math.random());
+          grains.push({
+            x,
+            y,
+            vx: push[0] * (0.4 + Math.random()) + 44 * (Math.random() - 0.5),
+            vy: push[1] * 0.3 - 46 * Math.random(),
+            radius: 0.6 + 1.3 * Math.random() * Math.random(),
+            alpha: 1,
+            fades: 1.1 + 0.9 * Math.random()
+          });
+        }
+      }
+      return taken;
+    }
+    #slide(time) {
+      const { depths } = this;
+      const way = SLIDE * PLACES ** 2 * time;
+      const rounds = clamp2(Math.ceil(way / 0.25), 1, 40);
+      const part = Math.min(way / rounds, 0.25);
+      for (let round = 0;round < rounds; round++) {
+        let before = depths[0];
+        depths.forEach((here, i) => {
+          depths[i] = here + part * (before + (depths[i + 1] ?? here) - 2 * here);
+          before = here;
+        });
+      }
+    }
+  }
+
+  // src/ui/new-year/lying-snow.ts
+  var LOST_S = 0.15;
+  var [ASIDE, ABOVE, BELOW] = [90, 24, 170];
+  var seconds = () => performance.now() / 1000;
+
+  class LyingSnow {
+    #svg;
+    #canvas;
+    #stages;
+    #pile;
+    #target;
+    #pen = null;
+    #mouse = null;
+    #timer;
+    #frame = 0;
+    #grownAt = seconds();
+    #drawAt = 0;
+    #fellAt = 0;
+    constructor(svg, canvas, edge, button) {
+      this.#svg = svg;
+      this.#canvas = canvas;
+      this.#target = button ?? window;
+      this.#stages = new SnowStages(edge);
+      this.#pile = new Pile(this.#stages);
+    }
+    show(shown, calm) {
+      this.destroy();
+      if (!shown)
+        return;
+      if (calm)
+        this.#pile.fill();
+      else
+        this.#target.addEventListener("pointermove", this.#onMove, { capture: true, passive: true });
+      this.#drawAt = 0;
+      this.#step();
+    }
+    destroy() {
+      this.#target.removeEventListener("pointermove", this.#onMove, true);
+      clearTimeout(this.#timer);
+      cancelAnimationFrame(this.#frame);
+      this.#frame = 0;
+      this.#mouse = null;
+      this.#pile.grains = [];
+      this.#scatter();
+    }
+    #onMove = (event) => {
+      const { clientX: x, clientY: y } = event;
+      const now = { x, y, at: seconds() };
+      const last = this.#mouse !== null && now.at - this.#mouse.at < LOST_S ? this.#mouse : now;
+      this.#mouse = now;
+      this.#grow(now.at);
+      const swept = this.#target === window ? this.#pile.sweep(this.#place(last), this.#place(now), now.at - last.at) : this.#pile.drop(now.x - last.x, now.at - last.at);
+      if (!swept)
+        return;
+      this.#drawAt = 0;
+      this.#wake();
+    };
+    #place({ x, y }) {
+      const { left, top, width } = this.#svg.getBoundingClientRect();
+      const box = this.#svg.viewBox.baseVal;
+      const scale = box.width / width;
+      return [(x - left) * scale + box.x, (y - top) * scale + box.y];
+    }
+    #grow(now) {
+      this.#pile.grow(now - this.#grownAt);
+      this.#grownAt = now;
+    }
+    #wake() {
+      clearTimeout(this.#timer);
+      if (this.#frame === 0)
+        this.#frame = requestAnimationFrame(this.#step);
+    }
+    #step = () => {
+      this.#frame = 0;
+      const now = seconds();
+      this.#pile.fall(this.#pen === null ? 0 : Math.min(now - this.#fellAt, 0.1));
+      this.#fellAt = now;
+      this.#scatter();
+      if (now >= this.#drawAt) {
+        this.#grow(now);
+        this.#svg.querySelector("path").setAttribute("d", this.#stages.outline(this.#pile.depths));
+        this.#drawAt = this.#pile.full ? Infinity : now + this.#pile.wait();
+      }
+      if (this.#pile.grains.length > 0)
+        this.#wake();
+      else if (this.#drawAt < Infinity)
+        this.#timer = setTimeout(() => this.#wake(), (this.#drawAt - now) * 1000);
+    };
+    #scatter() {
+      const { grains } = this.#pile;
+      const canvas = this.#canvas;
+      if (grains.length === 0) {
+        if (this.#pen !== null)
+          canvas.width = 0;
+        this.#pen = null;
+        return;
+      }
+      const { x, y, width } = this.#svg.viewBox.baseVal;
+      const [left, top, wide, high] = [x - ASIDE, y - ABOVE, width + 2 * ASIDE, ABOVE + BELOW];
+      if (this.#pen === null) {
+        canvas.width = Math.round(wide * devicePixelRatio);
+        canvas.height = Math.round(high * devicePixelRatio);
+        this.#pen = canvas.getContext("2d");
+        this.#pen.scale(canvas.width / wide, canvas.height / high);
+        this.#pen.translate(-left, -top);
+        this.#pen.fillStyle = "#fff";
+      }
+      const pen = this.#pen;
+      pen.clearRect(left, top, wide, high);
+      for (const grain of grains) {
+        pen.globalAlpha = grain.alpha;
+        pen.beginPath();
+        pen.arc(grain.x, grain.y, grain.radius, 0, 2 * Math.PI);
+        pen.fill();
+      }
+    }
+  }
+
   // src/ui/new-year/shapes.ts
   var PANEL_SNOW = "M6 9.4C5.8 6.5 3.2 2.3 14.1 -3.6C24.9 -9.4 22.1 -6.6 41.3 -9.7C60.5 -12.8 55 -12.5 76.7 -13.8C98.3 -15 90.3 -13.2 112 -13.7C133.7 -14.2 125.7 -15.8 147.3 -15.3C169 -14.8 161 -13 182.7 -12.2C204.3 -11.5 196.3 -13.9 218 -12.9C239.7 -12 231.7 -10.5 253.3 -9.3C275 -8 269.5 -10.7 288.7 -8.8C307.9 -6.9 305.1 -8.7 315.9 -3.1C326.8 2.5 324.3 6.6 324 9.4C323.8 12.1 321.7 8.3 315.1 5.9C308.6 3.5 314.2 1.1 302.5 1.6C290.8 2 294 7.4 277 7.4C259.9 7.5 263.4 1.1 247 1.8C230.6 2.4 237.4 9.6 223.5 9.5C209.7 9.5 215.5 1.6 201.8 1.7C188.2 1.7 195.2 9.7 179.1 9.6C163.1 9.6 166 2.4 149.5 1.5C133 .6 138.8 6.5 125.3 6.7C111.8 6.8 118.9 1 105.5 2C92.1 3 98.3 9.9 81.7 10C65 10 67.3 3.3 51.1 2.2C35 1 40.1 5.2 29 6.3C17.8 7.5 21.9 5 14.9 5.9C7.8 6.8 6.3 12.3 6 9.4Z";
   var PILL_SNOW = "M-25.9 -9.4C-26.2 -10.9 -26.5 -15.1 -25.8 -17.6C-25.1 -20.1 -23.6 -22.7 -21.8 -24.7C-20 -26.7 -17.5 -28.1 -15.1 -29.5C-12.7 -30.9 -10.2 -32.8 -7.6 -33.1C-4.9 -33.5 -1.8 -32.5 .8 -31.5C3.3 -30.5 5.6 -28.6 7.7 -27.2C9.7 -25.8 12.6 -24.1 13.3 -23C14 -22 13.2 -20.8 12.1 -20.9C11 -21.1 8.6 -23.8 6.7 -23.9C4.8 -23.9 2.5 -21.5 .5 -21.4C-1.5 -21.2 -3.6 -23.5 -5.3 -23.1C-6.9 -22.6 -7.7 -19.3 -9.5 -18.5C-11.3 -17.7 -14.6 -19.2 -16 -18.2C-17.5 -17.1 -17 -14.1 -18.3 -12.5C-19.6 -10.9 -22.5 -9.2 -23.7 -8.6C-25 -8.1 -25.5 -7.9 -25.9 -9.4Z";
@@ -14396,79 +14761,160 @@ Error generating stack: ` + x.message + `
     [311.9, 10.8, 7]
   ];
   var FORMING_MS = LIMITS.snowballGapMs + 200;
-  var FALL = 320;
-  var FAR_SNOW = [
-    [14, 22, 0.8],
-    [61, 71, 1],
-    [118, 12, 0.7],
-    [163, 104, 0.9],
-    [212, 48, 1.1],
-    [271, 83, 0.7],
-    [318, 29, 0.9],
-    [352, 131, 0.8],
-    [33, 158, 1],
-    [92, 201, 0.8],
-    [147, 243, 1],
-    [199, 176, 0.7],
-    [248, 221, 1],
-    [303, 190, 0.8],
-    [71, 288, 0.9],
-    [226, 297, 0.8],
-    [337, 266, 1]
+
+  // src/ui/new-year/snowfall.ts
+  var SHARD = [[0.074, 2.122], [-1.062, 0], [-0.817, -1.046], [0.443, -1.654], [1.145, -0.462], [1.018, 0.371]];
+  var CHIP = [[0.567, 1.559], [-0.708, 1.331], [-1.034, 0.072], [-0.266, -1.895], [0.98, -0.766], [0.985, 0.138]];
+  var CRUMB = [
+    [-0.149, 1.414],
+    [-0.967, 0.559],
+    [-0.952, -0.424],
+    [-0.056, -1.617],
+    [0.67, -1.161],
+    [0.957, 0.033],
+    [0.836, 0.865]
   ];
-  var NEAR_SNOW = [
-    [42, 41, 1.6],
-    [139, 63, 1.9],
-    [287, 27, 1.5],
-    [331, 112, 1.8],
-    [87, 136, 1.4],
-    [236, 149, 2],
-    [21, 229, 1.8],
-    [178, 214, 1.5],
-    [308, 246, 1.7],
-    [112, 289, 1.9]
+  var KINDS = [
+    { half: 1.7, speed: 17, sides: SHARD },
+    { half: 2, speed: 22, sides: CHIP },
+    { half: 2.3, speed: 26, sides: CRUMB },
+    { half: 2.6, speed: 31, sides: SHARD },
+    { half: 2.9, speed: 35, sides: CHIP },
+    { half: 3.2, speed: 40, sides: CRUMB }
   ];
-  var NEAR_FLAKES = [[196, 92, 12], [58, 184, 40], [264, 281, 25], [355, 35, 5]];
+  var FIELD = { width: 384, height: 640 };
+  var CROWD = 20;
+  var WIND = 0.12;
+  var ARM = [0.2, 0.34];
+  var TURN_S = [8, 14];
+  var GOLDEN = 0.618033988749895;
+  var ROUND = 7;
+  var DOTS = 32;
+  var FPS = 30;
+  function dice(a, b) {
+    let x = BigInt.asUintN(64, a * 0x9E3779B97F4A7C15n + b * 0xD1B54A32D192ED03n);
+    x = BigInt.asUintN(64, (x ^ x >> 30n) * 0xBF58476D1CE4E5B9n);
+    x = BigInt.asUintN(64, (x ^ x >> 27n) * 0x94D049BB133111EBn);
+    return Number((x ^ x >> 31n) >> 40n) / 2 ** 24;
+  }
+  var between = ([low, high], part) => low + (high - low) * part;
+  function outline(half, sides) {
+    const dots = Array.from({ length: DOTS }, (_, i) => {
+      const [x, y] = [Math.cos(i / DOTS * 2 * Math.PI), Math.sin(i / DOTS * 2 * Math.PI)];
+      const there = sides.reduce((sum, [right, down]) => sum + Math.max(x * right + y * down, 0) ** ROUND, 0) ** (1 / ROUND);
+      return `${(x / there * half).toFixed(2)} ${(y / there * half).toFixed(2)}`;
+    });
+    return `M${dots.join("L")}Z`;
+  }
+  function round3(time, done) {
+    const steps = Math.round(time * FPS);
+    const ms = (count) => count * 1000 / FPS;
+    return { duration: ms(steps), delay: -ms(Math.round(done % 1 * steps)), easing: `steps(${steps})`, iterations: Infinity };
+  }
+  function snowfall() {
+    return KINDS.flatMap(({ half, speed, sides }, kind) => {
+      const d = outline(half, sides);
+      const side = half * 2 + 2;
+      const out = speed * ARM[1] + half;
+      const way = FIELD.height + 2 * out;
+      const left = -out - WIND * (FIELD.height + out);
+      const span = FIELD.width + out + WIND * out - left;
+      const part = 1e6 / (CROWD * way);
+      const ofKind = BigInt(kind) << 32n;
+      return Array.from({ length: Math.ceil(span / part) }, (_, i) => {
+        const name = ofKind | BigInt(i);
+        const arm = speed * between(ARM, dice(name, 2n));
+        const angle = 2 * Math.PI * dice(name, 3n);
+        const [right, down] = [arm * Math.cos(angle), arm * Math.sin(angle)];
+        return {
+          d,
+          box: `${-side / 2} ${-side / 2} ${side} ${side}`,
+          style: {
+            width: side,
+            height: side,
+            left: left + (i + dice(name, 4n)) * part - WIND * out - right - side / 2,
+            top: -out - down - side / 2,
+            transformOrigin: `${side / 2 + right}px ${side / 2 + down}px`
+          },
+          moves: [
+            [{ translate: ["0 0", `${WIND * way}px ${way}px`] }, round3(way / speed, dice(ofKind, 0n) + 0.03 * dice(name, 1n) + i * GOLDEN)],
+            [{ rotate: ["0turn", i % 2 === 0 ? "1turn" : "-1turn"] }, round3(between(TURN_S, dice(name, 5n)), dice(name, 6n))]
+          ]
+        };
+      });
+    });
+  }
 
   // src/ui/new-year/decor.tsx
   var jsx_runtime14 = __toESM(require_jsx_runtime(), 1);
-  function Snow({ id, box, d }) {
-    return /* @__PURE__ */ jsx_runtime14.jsxs("svg", {
-      className: `snow ${id}`,
-      viewBox: box,
-      "aria-hidden": "true",
+  var ON_PANEL = { id: "on-panel", box: "0 -18 330 32", edge: flat(PANEL_SNOW, 330, 26), light: [-12, 10] };
+  var ON_PILL = { id: "on-pill", box: "-35 -35 70 70", edge: round2(PILL_SNOW, 26), light: [-29, -8], small: true };
+  function useCalm() {
+    const [query] = import_react9.useState(() => matchMedia("(prefers-reduced-motion: reduce)"));
+    return import_react9.useSyncExternalStore((changed) => {
+      query.addEventListener("change", changed);
+      return () => query.removeEventListener("change", changed);
+    }, () => query.matches);
+  }
+  function Snow({ id, box, edge, light, small = false, shown }) {
+    const svg = import_react9.useRef(null);
+    const grains = import_react9.useRef(null);
+    const snow = import_react9.useRef(null);
+    const calm = useCalm();
+    import_react9.useEffect(() => {
+      const el = svg.current;
+      const lying = new LyingSnow(el, grains.current, edge, small ? el.parentElement : null);
+      snow.current = lying;
+      return () => lying.destroy();
+    }, [edge, small]);
+    import_react9.useEffect(() => snow.current?.show(shown, calm), [shown, calm]);
+    return /* @__PURE__ */ jsx_runtime14.jsxs(jsx_runtime14.Fragment, {
       children: [
-        /* @__PURE__ */ jsx_runtime14.jsxs("linearGradient", {
-          id,
-          x2: "0",
-          y2: "1",
+        /* @__PURE__ */ jsx_runtime14.jsxs("svg", {
+          ref: svg,
+          className: `snow ${id}`,
+          viewBox: box,
+          "aria-hidden": "true",
           children: [
-            /* @__PURE__ */ jsx_runtime14.jsx("stop", {
-              offset: ".15",
-              stopColor: "#fff"
+            /* @__PURE__ */ jsx_runtime14.jsxs("linearGradient", {
+              id,
+              gradientUnits: "userSpaceOnUse",
+              x1: "0",
+              x2: "0",
+              y1: light[0],
+              y2: light[1],
+              children: [
+                /* @__PURE__ */ jsx_runtime14.jsx("stop", {
+                  stopColor: "#fff"
+                }),
+                /* @__PURE__ */ jsx_runtime14.jsx("stop", {
+                  offset: "1",
+                  stopColor: "#cfdff5"
+                })
+              ]
             }),
-            /* @__PURE__ */ jsx_runtime14.jsx("stop", {
-              offset: "1",
-              stopColor: "#cfdff5"
+            /* @__PURE__ */ jsx_runtime14.jsx("path", {
+              fill: `url(#${id})`
             })
           ]
         }),
-        /* @__PURE__ */ jsx_runtime14.jsx("path", {
-          d,
-          fill: `url(#${id})`
+        /* @__PURE__ */ jsx_runtime14.jsx("canvas", {
+          ref: grains,
+          className: `grains from-${id}`,
+          width: "0",
+          height: "0",
+          "aria-hidden": "true"
         })
       ]
     });
   }
-  var PanelSnow = import_react9.memo(() => /* @__PURE__ */ jsx_runtime14.jsx(Snow, {
-    id: "on-panel",
-    box: "0 -18 330 32",
-    d: PANEL_SNOW
+  var PanelSnow = import_react9.memo(({ shown }) => /* @__PURE__ */ jsx_runtime14.jsx(Snow, {
+    ...ON_PANEL,
+    shown
   }));
-  var PillSnow = import_react9.memo(() => /* @__PURE__ */ jsx_runtime14.jsx(Snow, {
-    id: "on-pill",
-    box: "-35 -35 70 70",
-    d: PILL_SNOW
+  var PillSnow = import_react9.memo(({ shown }) => /* @__PURE__ */ jsx_runtime14.jsx(Snow, {
+    ...ON_PILL,
+    shown
   }));
   function Garland() {
     const { panel, sync } = usePanel();
@@ -14528,55 +14974,36 @@ Error generating stack: ` + x.message + `
       ]
     });
   }
-  function Layer({ name, dots, flakes = [] }) {
-    return /* @__PURE__ */ jsx_runtime14.jsxs("svg", {
-      className: name,
-      children: [
-        /* @__PURE__ */ jsx_runtime14.jsxs("pattern", {
-          id: name,
-          width: "370",
-          height: FALL,
-          patternUnits: "userSpaceOnUse",
-          children: [
-            dots.map(([x, y, r]) => /* @__PURE__ */ jsx_runtime14.jsx("circle", {
-              cx: x,
-              cy: y,
-              r
-            }, x)),
-            flakes.map(([x, y, turn]) => /* @__PURE__ */ jsx_runtime14.jsx("path", {
-              transform: `translate(${x} ${y}) rotate(${turn})`,
-              d: "M0 -3.4V3.4M-2.9 -1.7L2.9 1.7M-2.9 1.7L2.9 -1.7"
-            }, x))
-          ]
-        }),
-        /* @__PURE__ */ jsx_runtime14.jsx("rect", {
-          width: "100%",
-          height: "100%",
-          fill: `url(#${name})`
+  var Snowfall = import_react9.memo(({ shown }) => {
+    const [flakes] = import_react9.useState(snowfall);
+    const sky = import_react9.useRef(null);
+    const moves = import_react9.useRef([]);
+    const calm = useCalm();
+    import_react9.useEffect(() => {
+      moves.current = flakes.flatMap((flake, i) => flake.moves.map((move) => sky.current.children[i].animate(...move)));
+      return () => moves.current.forEach((move) => move.cancel());
+    }, [flakes]);
+    import_react9.useEffect(() => moves.current.forEach((move) => shown && !calm ? move.play() : move.pause()), [shown, calm]);
+    return /* @__PURE__ */ jsx_runtime14.jsx("div", {
+      ref: sky,
+      className: "fall",
+      "aria-hidden": "true",
+      children: flakes.map(({ d, box, style }, i) => /* @__PURE__ */ jsx_runtime14.jsx("i", {
+        style,
+        children: /* @__PURE__ */ jsx_runtime14.jsx("svg", {
+          viewBox: box,
+          children: /* @__PURE__ */ jsx_runtime14.jsx("path", {
+            d
+          })
         })
-      ]
+      }, i))
     });
-  }
-  var Snowfall = import_react9.memo(() => /* @__PURE__ */ jsx_runtime14.jsxs("div", {
-    className: "fall",
-    "aria-hidden": "true",
-    children: [
-      /* @__PURE__ */ jsx_runtime14.jsx(Layer, {
-        name: "far",
-        dots: FAR_SNOW
-      }),
-      /* @__PURE__ */ jsx_runtime14.jsx(Layer, {
-        name: "near",
-        dots: NEAR_SNOW,
-        flakes: NEAR_FLAKES
-      })
-    ]
-  }));
+  });
 
   // src/ui/components/pill.tsx
   var jsx_runtime15 = __toESM(require_jsx_runtime(), 1);
   var DRAG_THRESHOLD_PX = 4;
-  function Pill({ ref, pos, onPos, onDragMove }) {
+  function Pill({ ref, pos, idle, onPos, onDragMove }) {
     const { panel, sync } = usePanel();
     const [dragging, setDragging] = import_react10.useState(false);
     const posRef = import_react10.useRef(pos);
@@ -14682,7 +15109,9 @@ Error generating stack: ` + x.message + `
         /* @__PURE__ */ jsx_runtime15.jsx(Face, {
           alone
         }),
-        panel.festive ? /* @__PURE__ */ jsx_runtime15.jsx(PillSnow, {}) : null,
+        panel.festive ? /* @__PURE__ */ jsx_runtime15.jsx(PillSnow, {
+          shown: !idle
+        }) : null,
         /* @__PURE__ */ jsx_runtime15.jsx("span", {
           className: "dot"
         })
@@ -14776,9 +15205,6 @@ Error generating stack: ` + x.message + `
   }
 
   // src/ui/new-year/styles.ts
-  var FPS = 24;
-  var FAR_S = 20;
-  var NEAR_S = 12;
   var NEW_YEAR_CSS = `
   .flake {
     flex: none; width: 24px; height: 24px; margin: 0 -5px 0 -4px; padding: 0; border-radius: 50%; background: none;
@@ -14795,6 +15221,11 @@ Error generating stack: ` + x.message + `
   .snow { position: absolute; pointer-events: none; animation: appear .3s ease-out; }
   .on-panel { left: 0; top: -18px; width: 330px; height: 32px; z-index: 1; filter: drop-shadow(0 1.5px 2px rgba(20, 16, 60, .32)); }
   .on-pill { left: -9px; top: -9px; width: 70px; height: 70px; filter: drop-shadow(0 1px 1.5px rgba(20, 20, 60, .35)); }
+  /* Крупинки, которые смели с края. Лист под них есть, только пока они летят. */
+  .grains { position: absolute; pointer-events: none; height: ${ABOVE + BELOW}px; z-index: 1; }
+  .grains[width="0"] { display: none; }
+  .from-on-panel { left: ${-ASIDE}px; top: ${-18 - ABOVE}px; width: ${330 + 2 * ASIDE}px; }
+  .from-on-pill { left: ${-9 - ASIDE}px; top: ${-9 - ABOVE}px; width: ${70 + 2 * ASIDE}px; }
 
   .garland { position: absolute; left: 0; top: 0; width: 330px; height: 46px; pointer-events: none; animation: appear .3s ease-out; }
   .wire { fill: none; stroke: rgba(10, 8, 24, .72); stroke-width: 1.6; }
@@ -14804,16 +15235,9 @@ Error generating stack: ` + x.message + `
   .lamp.lit circle { opacity: 1; }
   .lamp.lit path { fill: currentColor; opacity: 1; }
 
-  .fall { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
-  .fall svg {
-    position: absolute; left: -30px; top: -${FALL + 30}px; width: 390px; height: calc(100% + ${FALL + 60}px);
-    fill: #fff; stroke: none;
-  }
-  .fall path { fill: none; stroke: #fff; stroke-width: 1; stroke-linecap: round; opacity: .8; }
-  .far { opacity: .42; rotate: 4deg; animation: fall ${FAR_S}s steps(${FAR_S * FPS}) infinite; }
-  .near { opacity: .62; rotate: -3deg; animation: fall ${NEAR_S}s steps(${NEAR_S * FPS}) infinite; }
-  @keyframes fall { to { transform: translateY(${FALL}px); } }
-  .panel:not(.open) .fall svg, .overlay.idle .fall svg { animation-play-state: paused; }
+  .fall { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; opacity: .8; }
+  .fall i { position: absolute; }
+  .fall svg { display: block; fill: #f0f6ff; }
 
   .snowball { flex: none; width: 24px; height: 24px; margin: 0 -3px 0 -4px; padding: 2px; border-radius: 50%; background: none; }
   .snowball:hover { background: rgba(255, 255, 255, .17); }
@@ -14843,7 +15267,7 @@ Error generating stack: ` + x.message + `
     100% { opacity: 0; translate: 0 7px; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .fall svg, .flying, .flying svg { animation: none; }
+    .flying, .flying svg { animation: none; }
     .flying { visibility: hidden; }
     .flake svg { transition: none; }
   }
@@ -14851,7 +15275,7 @@ Error generating stack: ` + x.message + `
 
   // src/ui/new-year/toggle.tsx
   var jsx_runtime16 = __toESM(require_jsx_runtime(), 1);
-  var ARM = "M0 0V-6.6M-2 -6L0 -4.2L2 -6";
+  var ARM2 = "M0 0V-6.6M-2 -6L0 -4.2L2 -6";
   function FestiveToggle() {
     const { panel } = usePanel();
     const { festive } = panel;
@@ -14875,7 +15299,7 @@ Error generating stack: ` + x.message + `
         strokeLinejoin: "round",
         "aria-hidden": "true",
         children: [0, 60, 120, 180, 240, 300].map((turn) => /* @__PURE__ */ jsx_runtime16.jsx("path", {
-          d: ARM,
+          d: ARM2,
           transform: `rotate(${turn})`
         }, turn))
       })
@@ -15195,6 +15619,7 @@ Error generating stack: ` + x.message + `
     }, [visible]);
     if (!visible)
       return null;
+    const open = !panel.collapsed && !idle;
     const classes = ["overlay"];
     if (idle)
       classes.push("idle");
@@ -15218,6 +15643,7 @@ Error generating stack: ` + x.message + `
         /* @__PURE__ */ jsx_runtime17.jsx(Pill, {
           ref: pillRef,
           pos,
+          idle,
           onPos: setPos,
           onDragMove
         }),
@@ -15227,8 +15653,12 @@ Error generating stack: ` + x.message + `
           children: [
             panel.festive ? /* @__PURE__ */ jsx_runtime17.jsxs(jsx_runtime17.Fragment, {
               children: [
-                /* @__PURE__ */ jsx_runtime17.jsx(Snowfall, {}),
-                /* @__PURE__ */ jsx_runtime17.jsx(PanelSnow, {})
+                /* @__PURE__ */ jsx_runtime17.jsx(Snowfall, {
+                  shown: open
+                }),
+                /* @__PURE__ */ jsx_runtime17.jsx(PanelSnow, {
+                  shown: open
+                })
               ]
             }) : null,
             /* @__PURE__ */ jsx_runtime17.jsxs("div", {
@@ -15290,7 +15720,7 @@ Error generating stack: ` + x.message + `
     { width: 330, height: 384, radius: 26, material: LARGE },
     { width: 52, height: 52, radius: 26, material: SMALL }
   ];
-  var PLACES = [[1, 1], [0.5, 0.5], [0, 0], [0.5, 1], [1, 0.5], [0, 0.5], [0.5, 0]];
+  var PLACES2 = [[1, 1], [0.5, 0.5], [0, 0], [0.5, 1], [1, 0.5], [0, 0.5], [0.5, 0]];
   var STEPS = 16;
   var FLIGHT = Array.from({ length: STEPS }, (_, i) => SMALLEST ** ((i + 1) / STEPS));
   function box(className, css, ...children) {
@@ -15312,7 +15742,7 @@ Error generating stack: ` + x.message + `
       const filter = lens(`mirix-warm-${width}`, width, height, radius, material);
       lenses.append(filter);
       const glass = `--lens: blur(${material.blur}px) url(#${filter.id}); width: ${width}px; height: ${height}px; border-radius: ${radius}px;`;
-      for (const [x, y] of PLACES) {
+      for (const [x, y] of PLACES2) {
         const left = Math.round((innerWidth - width) * x);
         const top = Math.round((innerHeight - height) * y);
         stage.append(box("glass copy", `${glass} left: ${left}px; top: ${top}px;`));
@@ -15370,7 +15800,7 @@ Error generating stack: ` + x.message + `
 `;
   var sheet = null;
   var made2 = 0;
-  var between = (from, to) => from + Math.random() * (to - from);
+  var between2 = (from, to) => from + Math.random() * (to - from);
   function svg(tag, attributes, ...children) {
     const el = document.createElementNS(NS, tag);
     for (const [name, value] of Object.entries(attributes))
@@ -15380,7 +15810,7 @@ Error generating stack: ` + x.message + `
   }
   function specks(count, distance, radius, more = () => ({})) {
     return Array.from({ length: count }, (_, i) => {
-      const angle = (i + between(-0.4, 0.4)) / count * TURN;
+      const angle = (i + between2(-0.4, 0.4)) / count * TURN;
       const far = distance();
       return svg("circle", { cx: Math.cos(angle) * far, cy: Math.sin(angle) * far, r: radius(), ...more() });
     });
@@ -15388,18 +15818,18 @@ Error generating stack: ` + x.message + `
   function ball() {
     made2 += 1;
     const id = (name) => `${name}-${made2}`;
-    const lumps = [svg("circle", { r: 92 }), ...specks(21, () => between(85, 94), () => between(13, 26))];
+    const lumps = [svg("circle", { r: 92 }), ...specks(21, () => between2(85, 94), () => between2(13, 26))];
     const face = (x, y) => svg("g", { transform: `translate(${x} ${y}) rotate(-9) scale(1.12) translate(-50 -47)` }, ...[ME, FRIEND, MOUTH].map((d) => svg("path", { d })));
     const around = { x: -200, y: -200, width: 400, height: 400, maskUnits: "userSpaceOnUse" };
     const all = { x: -200, y: -200, width: 400, height: 400, fill: "#fff" };
     const snow = svg("radialGradient", { id: id("light"), gradientUnits: "userSpaceOnUse", cx: -26, cy: -34, r: 150 }, ...[[".3", "#fff"], [".78", "#e4eefb"], ["1", "#c9dbf4"]].map(([offset, color]) => svg("stop", { offset, "stop-color": color })));
-    return svg("svg", { viewBox: "-150 -150 300 300" }, svg("defs", {}, snow, svg("filter", { id: id("shade"), x: "-20%", y: "-20%", width: "140%", height: "150%" }, svg("feDropShadow", { dx: 0, dy: 5, stdDeviation: 7, "flood-color": "#160f3a", "flood-opacity": 0.34 })), svg("clipPath", { id: id("lump") }, ...lumps.map((lump) => lump.cloneNode())), svg("mask", { id: id("deep"), ...around }, svg("rect", all), face(0, 0)), svg("mask", { id: id("top"), ...around }, svg("rect", all), face(1.6, 4.5))), svg("g", { filter: `url(#${id("shade")})` }, svg("g", { mask: `url(#${id("deep")})` }, svg("g", { fill: "#b4c9ea", transform: "translate(1.5 5)" }, ...lumps.map((lump) => lump.cloneNode()))), svg("g", { mask: `url(#${id("top")})` }, svg("g", { fill: `url(#${id("light")})` }, ...lumps), svg("g", { fill: "#cddef6", "clip-path": `url(#${id("lump")})` }, ...specks(30, () => Math.sqrt(Math.random()) * 92, () => between(2, 8), () => ({ opacity: between(0.25, 0.65) }))))));
+    return svg("svg", { viewBox: "-150 -150 300 300" }, svg("defs", {}, snow, svg("filter", { id: id("shade"), x: "-20%", y: "-20%", width: "140%", height: "150%" }, svg("feDropShadow", { dx: 0, dy: 5, stdDeviation: 7, "flood-color": "#160f3a", "flood-opacity": 0.34 })), svg("clipPath", { id: id("lump") }, ...lumps.map((lump) => lump.cloneNode())), svg("mask", { id: id("deep"), ...around }, svg("rect", all), face(0, 0)), svg("mask", { id: id("top"), ...around }, svg("rect", all), face(1.6, 4.5))), svg("g", { filter: `url(#${id("shade")})` }, svg("g", { mask: `url(#${id("deep")})` }, svg("g", { fill: "#b4c9ea", transform: "translate(1.5 5)" }, ...lumps.map((lump) => lump.cloneNode()))), svg("g", { mask: `url(#${id("top")})` }, svg("g", { fill: `url(#${id("light")})` }, ...lumps), svg("g", { fill: "#cddef6", "clip-path": `url(#${id("lump")})` }, ...specks(30, () => Math.sqrt(Math.random()) * 92, () => between2(2, 8), () => ({ opacity: between2(0.25, 0.65) }))))));
   }
   function crumbs() {
-    return svg("svg", { viewBox: "-150 -150 300 300" }, svg("g", { fill: "#eef5ff" }, ...specks(90, () => between(98, 118) + Math.random() ** 2 * 62, () => between(0.6, 3.4), () => ({ opacity: between(0.45, 1) }))), ...specks(9, () => between(118, 150), () => between(3.5, 8.5)).flatMap((lump) => {
+    return svg("svg", { viewBox: "-150 -150 300 300" }, svg("g", { fill: "#eef5ff" }, ...specks(90, () => between2(98, 118) + Math.random() ** 2 * 62, () => between2(0.6, 3.4), () => ({ opacity: between2(0.45, 1) }))), ...specks(9, () => between2(118, 150), () => between2(3.5, 8.5)).flatMap((lump) => {
       const [x, y, r] = ["cx", "cy", "r"].map((name) => Number(lump.getAttribute(name)));
       lump.setAttribute("fill", "#dbe8fa");
-      return [lump, svg("circle", { cx: x + r * between(0.5, 0.9), cy: y + r * between(-0.8, 0.8), r: r * between(0.5, 0.9), fill: "#dbe8fa" })];
+      return [lump, svg("circle", { cx: x + r * between2(0.5, 0.9), cy: y + r * between2(-0.8, 0.8), r: r * between2(0.5, 0.9), fill: "#dbe8fa" })];
     }));
   }
   function unfold() {
@@ -15424,7 +15854,7 @@ Error generating stack: ` + x.message + `
     const root = unfold();
     const [width, height] = [innerWidth, innerHeight];
     const size = Math.min(Math.max(Math.min(width, height) * 0.56, 190), 460);
-    const [x, y] = [width * between(0.3, 0.7), height * between(0.3, 0.52)];
+    const [x, y] = [width * between2(0.3, 0.7), height * between2(0.3, 0.52)];
     const hit = document.createElement("div");
     hit.className = "hit";
     hit.style.cssText = `left: ${x - size / 2}px; top: ${y - size / 2}px; width: ${size}px; height: ${size}px;`;

@@ -133,6 +133,7 @@ export function PanelRoot(): ReactElement | null {
 
   if (!visible) return null;
 
+  const open = !panel.collapsed && !idle;
   const classes = ['overlay'];
   if (idle) classes.push('idle');
   if (panel.festive) classes.push('festive');
@@ -145,14 +146,14 @@ export function PanelRoot(): ReactElement | null {
       <style>{PANEL_CSS}</style>
       {panel.festive === null ? null : <style>{NEW_YEAR_CSS}</style>}
       <svg ref={lensesRef} className="lenses" aria-hidden="true" />
-      <Pill ref={pillRef} pos={pos} onPos={setPos} onDragMove={onDragMove} />
+      <Pill ref={pillRef} pos={pos} idle={idle} onPos={setPos} onDragMove={onDragMove} />
       {/* style здесь нет намеренно: край панели пишет layout-эффект выше, и
           хозяин у этих свойств должен быть один. */}
       <div
         ref={panelRef}
         className={panel.collapsed ? 'panel glass' : 'panel glass open'}
       >
-        {panel.festive ? <><Snowfall /><PanelSnow /></> : null}
+        {panel.festive ? <><Snowfall shown={open} /><PanelSnow shown={open} /></> : null}
         <div className={panel.dialog === null ? 'panel-body' : 'panel-body asking'}>
           {panel.festive ? <Garland /> : null}
           <div className="head">
